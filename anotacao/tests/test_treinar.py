@@ -33,8 +33,10 @@ def test_argumentos(tmp_path):
     peso = tmp_path / "p.pt"
     peso.write_bytes(b"x")
     args = treinar.ler_argumentos([str(peso), str(saida)])
-    assert args.epocas == 100 and args.nome.startswith("p-")
-    for argv in ([str(tmp_path / "nao.pt"), str(saida)], [str(peso), str(tmp_path)],
+    assert args.epocas == 100 and args.nome is None
+    assert treinar.ler_argumentos(["yolo11s.pt", str(saida)]).modelo == "yolo11s.pt"
+    for argv in ([str(tmp_path / "nao.pt"), str(saida)], ["sam_b.pt", str(saida)],
+                 ["pasta/yolo11s.pt", str(saida)], [str(peso), str(tmp_path)],
                  [str(peso), str(saida), "--lado", "100"]):
         with pytest.raises(SystemExit):
             treinar.ler_argumentos(argv)
@@ -47,3 +49,19 @@ def test_main_recusa_sem_teste_revisado(tmp_path):
     with pytest.raises(ValueError, match="teste.txt vazio"):
         treinar.main([str(peso), str(saida)])
     assert not (saida / "treinos").exists()
+
+
+def test_resolver_modelo(tmp_path, monkeypatch):
+    peso = tmp_path / "yolo11s.pt"
+    peso.write_bytes(b"x")
+    assert treinar.resolver_modelo(str(peso)) == (peso, False)
+    # nome oficial já baixado: não baixa de novo
+    coco = tmp_path / "coco"
+    coco.mkdir()
+    (coco / "yolov8s.pt").write_bytes(b"x")
+    import ultralytics.utils.downloads as downloads
+    monkeypatch.setattr(downloads, "attempt_download_asset",
+                        lambda destino: pytest.fail("não devia baixar"))
+    assert treinar.resolver_modelo("yolov8s.pt", coco) == (coco / "yolov8s.pt", True)
+    with pytest.raises(ValueError, match="nem é o nome"):
+        treinar.resolver_modelo("yolo_nas_s.pt", coco)

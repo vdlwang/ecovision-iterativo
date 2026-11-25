@@ -355,11 +355,12 @@ Cuidados ao ler:
 
 ## Retreino do YOLO
 
-`treinar.py` faz o fine-tuning de um YOLO sobre a base anotada (T12 do `OBJETIVO.md`): recebe o peso de partida e o diretório da anotação.
+`treinar.py` faz o fine-tuning de um YOLO sobre a base anotada (T12 do `OBJETIVO.md`): recebe o peso de partida e o diretório da anotação. O peso é um arquivo `.pt` ou o nome de um peso oficial de detecção da Ultralytics, pré-treinado no COCO (`yolo11s.pt`, `yolov8s.pt`, `yolo26s.pt`...). Pelo nome, ele é baixado uma vez para `yolo_models/coco/` (fora do git) e reaproveitado depois, à parte de `yolo_models/taco/`, que tem arquivos de mesmo nome treinados no TACO; para usar um destes, passe o caminho. Um caminho que existe vale antes do nome.
 
 ```bash
 python anotacao/treinar.py yolo_models/taco/best.pt anotacoes
-python anotacao/treinar.py yolo11s.pt anotacoes --epocas 150 --lote 8 --nome coco-s
+python anotacao/treinar.py yolo11s.pt anotacoes                 # COCO, baixado se preciso
+python anotacao/treinar.py yolo_models/taco/yolov8s.pt anotacoes # TACO
 ```
 
 Antes de treinar, refaz do banco `labels/`, as listas e o `data.yaml` (como o `anotar.py --exportar`) e confere que `treino.txt` e `teste.txt` têm imagens: sem imagem de teste revisada, não treina, porque a base de teste é a validação. Avisa se as classes do modelo não são as do `data.yaml` (outro número ou outra ordem): o treino roda, mas a camada de classes parte do zero, como no `yolo11s` do COCO. O `best.pt` da equipe e os pesos do TACO têm as mesmas classes da base, na mesma ordem.
@@ -371,10 +372,10 @@ Antes de treinar, refaz do banco `labels/`, as listas e o `data.yaml` (como o `a
 | `--lado` | 640 | Lado da imagem no treino (múltiplo de 32) |
 | `--lote` | 16 | Imagens por lote; `-1` escolhe pela memória da GPU |
 | `--dispositivo` | GPU, se houver | `0`, `0,1` ou `cpu` |
-| `--nome` | `<modelo>-<data e hora>` | Pasta em `<saida>/treinos/`; recusa uma que já existe |
+| `--nome` | `<modelo>-<data e hora>`, com `coco-` antes num peso oficial | Pasta em `<saida>/treinos/`; recusa uma que já existe |
 | `--semente` | 0 | Semente (o treino é determinístico) |
 
-O resto é o padrão do Ultralytics (otimizador, aumento de dados...). O resultado fica em `<saida>/treinos/<nome>/`: `weights/best.pt` (melhor na validação) e `last.pt`, os gráficos e o `args.yaml` do Ultralytics, e `treino.json`, com o peso de partida e o SHA-256 dele, os parâmetros, as versões do Ultralytics, do PyTorch e do Python, quantas imagens havia em cada lista e o início e o fim (RNF07). As métricas da validação são as da base de teste, que também escolheu o `best.pt`: leia-as como otimistas (decisão 19 do `OBJETIVO.md`), e compare modelos numa base externa (T13).
+O resto é o padrão do Ultralytics (otimizador, aumento de dados...). O resultado fica em `<saida>/treinos/<nome>/`: `weights/best.pt` (melhor na validação) e `last.pt`, os gráficos e o `args.yaml` do Ultralytics, e `treino.json`, com o peso de partida (e se é um oficial baixado) e o SHA-256 dele, os parâmetros, as versões do Ultralytics, do PyTorch e do Python, quantas imagens havia em cada lista e o início e o fim (RNF07). As métricas da validação são as da base de teste, que também escolheu o `best.pt`: leia-as como otimistas (decisão 19 do `OBJETIVO.md`), e compare modelos numa base externa (T13).
 
 ## Próximos passos
 

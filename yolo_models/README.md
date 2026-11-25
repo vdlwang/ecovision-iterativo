@@ -14,6 +14,9 @@ As métricas abaixo foram lidas dos próprios checkpoints (`train_metrics`, aval
 
 Os modelos com fine-tuning têm 61 classes: as 60 do TACO mais `Background`, com os mesmos IDs do TACO (`5` garrafa plástica transparente, `6` garrafa de vidro, `12` lata de bebida, `17` papelão ondulado, `33` papel comum...).
 
+
+`coco/` (fora do git) recebe os pesos oficiais da Ultralytics pré-treinados no COCO (`yolo11s.pt`, `yolov8s.pt`...), baixados pelo `anotacao/treinar.py` quando recebe só o nome. O `coco/yolov8s.pt` não é o `taco/yolov8s.pt`: mesmo nome, pesos diferentes (80 classes do COCO contra 60 do TACO).
+
 ## Ressalvas
 
 - O mAP50 de 0,995 do `best.pt` é otimista. As fotos do projeto mostram as mesmas cenas em 4 condições de captura, então treino e validação quase certamente compartilham cenas. O `best.pt` continuou o treino do `150ep` com um `./data.yaml` de mesmo nome, mas o conteúdo não está no repositório (ver o último item). Detalhes em [`PROBLEMAS.md`](../PROBLEMAS.md) (item T2).
