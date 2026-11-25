@@ -81,6 +81,8 @@
   #opcoes li { display: flex; align-items: center; gap: 8px; padding: 4px 8px;
                border-radius: 4px; cursor: pointer; }
   #opcoes li.ativa { background: #263445; }
+  #opcoes li.separa { border-top: 1px solid var(--borda); margin-top: 3px; padding-top: 6px;
+                      border-radius: 0 0 4px 4px; }
   #opcoes li.vazia { color: var(--suave); cursor: default; }
   #opcoes i { flex: none; display: inline-block; width: 10px; height: 10px; }
   #opcoes b { color: var(--destaque); font-weight: 600; }
@@ -160,6 +162,7 @@
     <label><input type="checkbox" id="mostrar-caixas" checked> caixas</label>
     <button id="anterior" title="Seta para a esquerda">&larr;</button>
     <button id="proxima" title="Seta para a direita">&rarr;</button>
+    <button id="reabrir" hidden title="Volta a imagem a pendente para revisar de novo">Reabrir</button>
   </div>
   <div class="area" id="area"><div class="quadro" id="quadro"><img id="imagem" alt=""></div></div>
   <div class="rodape">
@@ -174,7 +177,8 @@
       <button id="remover" title="Del" disabled>Remover caixa <kbd>Del</kbd></button>
       <button id="nova" title="N, sem caixa selecionada">Nova caixa <kbd>N</kbd></button>
       <span class="dica">Selecione uma caixa (clique ou <kbd>Tab</kbd>) e escreva a classe;
-        <kbd>↑</kbd><kbd>↓</kbd> e <kbd>Enter</kbd> escolhem. <kbd>Enter</kbd> salva, com
+        <kbd>↑</kbd><kbd>↓</kbd> (<kbd>PgUp</kbd><kbd>PgDn</kbd> de 10 em 10) e <kbd>Enter</kbd>
+        escolhem; com o campo vazio, a lista traz todas as classes. <kbd>Enter</kbd> salva, com
         confirmação; <kbd>Ctrl+S</kbd>, direto. Numa caixa em conflito, a busca vazia lista as
         classes que os anotadores propuseram, e <kbd>1</kbd>–<kbd>3</kbd> as escolhem;
         <kbd>Esc</kbd> desfaz a seleção. <kbd>N</kbd> e um clique no objeto: nova caixa.
@@ -370,6 +374,7 @@ function desenhar() {
   quadro.classList.toggle("editando", !!editando());
   quadro.classList.toggle("novo", !!(editando() && edicao.novo));
   $("acoes").hidden = !editando();
+  $("reabrir").hidden = !["revisada", "descartada"].includes(detalhe?.status);
   if (!detalhe) {
     $("titulo").textContent = "";
     $("imagem").removeAttribute("src");
@@ -631,9 +636,11 @@ function selecionarVizinha(passo) {
 // Casa sem diferenciar maiúsculas nem acentos: início do nome, início de uma
 // palavra, iniciais ("cpb" -> Clear plastic bottle), trecho qualquer e, por
 // último, o material (em português ou inglês). Empates: as usadas há pouco,
-// depois as do anotador, depois o id.
+// depois as do anotador, depois o id. A lista não tem teto: com a busca vazia,
+// mostra todas as classes (as sugestões, as usadas há pouco e as do anotador
+// antes), para percorrer com as setas quando não se sabe o nome.
 
-const MAX_OPCOES = 9;
+const MAX_ATALHOS = 9;
 const MATERIAIS = { plastic: ["plastico", "plastic"], metal: ["metal"], glass: ["vidro", "glass"],
                     paper: ["papel", "paper"], other: ["outro", "other"] };
 const normalizar = t => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
@@ -654,21 +661,12 @@ function casarClasse(consulta, c) {
   return null;
 }
 
-// Com a busca vazia numa caixa em conflito: as sugestões dos anotadores, com
-// os atalhos 1, 2, 3; escrever busca em todas as classes, como nas outras
+// Busca vazia: numa caixa em conflito, primeiro as sugestões dos anotadores,
+// com os atalhos 1, 2, 3; depois, em qualquer caixa, todas as classes (as
+// usadas há pouco e as do anotador antes; separa marca o início das demais).
+// Escrever filtra todas as classes.
 function opcoesPara(texto) {
   const consulta = normalizar(texto.trim());
-  const sugestoes = sugestoesDe(edicao?.caixas[edicao.sel]);
-  if (!consulta && sugestoes.length)
-    return sugestoes.slice(0, MAX_OPCOES).map((s, k) => ({
-      c: classes.find(c => c.id === s.id) ?? { id: s.id, nome: s.nome, material: null },
-      nivel: 0, inicio: null, atalho: k + 1,
-      quem: s.anotadores.map(q => `${q.anotador} ${q.conf.toFixed(2)}`).join(", ") }));
-  const lista = consulta
-    ? classes.map(c => [c, casarClasse(consulta, c)]).filter(([, m]) => m)
-        .map(([c, [nivel, inicio, fim]]) => ({ c, nivel, inicio, fim }))
-    : classes.filter(c => c.atalho !== null || recentes.includes(c.id))
-        .map(c => ({ c, nivel: 0, inicio: null }));
   const chave = o => {
     const r = recentes.indexOf(o.c.id);
     return [o.nivel, r < 0 ? Infinity : r, o.c.atalho ?? Infinity, o.c.id];
@@ -678,7 +676,21 @@ function opcoesPara(texto) {
     const i = ka.findIndex((v, j) => v !== kb[j]);
     return i < 0 ? 0 : ka[i] < kb[i] ? -1 : 1;
   };
-  return lista.sort(comparar).slice(0, MAX_OPCOES);
+  if (consulta)
+    return classes.map(c => [c, casarClasse(consulta, c)]).filter(([, m]) => m)
+      .map(([c, [nivel, inicio, fim]]) => ({ c, nivel, inicio, fim })).sort(comparar);
+  const sugestoes = sugestoesDe(edicao?.caixas[edicao.sel]).map((s, k) => ({
+    c: classes.find(c => c.id === s.id) ?? { id: s.id, nome: s.nome, material: null },
+    nivel: 0, inicio: null, atalho: k < MAX_ATALHOS ? k + 1 : null,
+    quem: s.anotadores.map(q => `${q.anotador} ${q.conf.toFixed(2)}`).join(", ") }));
+  const frequente = c => c.atalho !== null || recentes.includes(c.id);
+  const resto = classes.filter(c => !sugestoes.some(s => s.c.id === c.id))
+    .map(c => ({ c, nivel: frequente(c) ? 0 : 1, inicio: null })).sort(comparar);
+  // Linha divisória antes do resto e antes das classes pouco usadas
+  resto.forEach((o, k) => {
+    o.separa = (k === 0 && sugestoes.length > 0) || (o.nivel === 1 && (resto[k - 1]?.nivel ?? 1) === 0);
+  });
+  return [...sugestoes, ...resto];
 }
 
 function abrirBusca() {
@@ -705,9 +717,10 @@ function mostrarOpcoes() {
   lista.replaceChildren();
   if (!busca.opcoes.length) lista.append(Object.assign(document.createElement("li"),
     { className: "vazia", textContent: "Nenhuma classe com esse nome." }));
-  busca.opcoes.forEach(({ c, inicio, fim, atalho, quem }, k) => {
+  busca.opcoes.forEach(({ c, inicio, fim, atalho, quem, separa }, k) => {
     const li = document.createElement("li");
     li.classList.toggle("ativa", k === busca.ativa);
+    li.classList.toggle("separa", !!separa);
     li.classList.toggle("sugestao", !!quem);
     const amostra = document.createElement("i");
     amostra.style.background = cor(c.id);
@@ -845,6 +858,24 @@ $("confirmar").onkeydown = e => {
   $("confirmar").close(e.key === "Enter" && e.target.value !== "nao" ? "sim" : "nao");
 };
 $("descartar").onclick = () => enviar("descartar");
+// Reabrir (salvou ou descartou por engano): a imagem volta a pendente e a
+// edição abre de novo a partir do voto. Fica na fila atual até recarregá-la.
+$("reabrir").onclick = async () => {
+  if (!detalhe || !await confirmar(`Reabrir ${detalhe.nome}?\nA revisão anterior deixa de `
+      + "valer, e a imagem volta à revisão a partir do voto.", "Reabrir")) return;
+  $("reabrir").disabled = true;
+  try {
+    const dados = await api(`/api/imagens/${encodeURIComponent(detalhe.nome)}`, {
+      method: "PUT", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ acao: "reabrir" }) });
+    const item = fila[atual], status = $("fila").children[atual]?.querySelector("[class^=st-]");
+    Object.assign(item, { status: dados.status, situacao: dados.situacao });
+    if (status) Object.assign(status, { className: `st-${dados.situacao}`,
+                                        textContent: SITUACOES[dados.situacao] });
+    await mostrar(atual);
+  } catch (e) { erro(e); }
+  finally { $("reabrir").disabled = false; }
+};
 $("remover").onclick = remover;
 $("nova").onclick = () => (edicao?.novo ? cancelarNova() : iniciarNova());
 $("busca").oninput = () => { busca.ativa = 0; mostrarOpcoes(); };
@@ -868,6 +899,11 @@ $("busca").onkeydown = e => {
   if ((e.key === "ArrowDown" || e.key === "ArrowUp") && n) {
     e.preventDefault();
     busca.ativa = (busca.ativa + (e.key === "ArrowDown" ? 1 : -1) + n) % n;
+    mostrarOpcoes();
+  } else if ((e.key === "PageDown" || e.key === "PageUp") && n) {
+    // Pula 10, sem dar a volta: o fim e o início da lista ficam a um toque
+    e.preventDefault();
+    busca.ativa = Math.min(Math.max(busca.ativa + (e.key === "PageDown" ? 10 : -10), 0), n - 1);
     mostrarOpcoes();
   } else if (e.key === "Enter") {
     e.preventDefault();

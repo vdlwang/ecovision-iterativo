@@ -364,6 +364,53 @@ def test_put_protecoes(servidor):
     assert enviar(servidor + "/api/classes", {"acao": "descartar"})[0] == 404
 
 
+def test_reabrir_revisada_volta_a_pendente_e_revisa_de_novo(servidor, saida):
+    url = servidor + "/api/imagens/a.jpg"
+    caixas = [do_voto(saida, "a.jpg", 0, 1), do_voto(saida, "a.jpg", 1, 0)]
+    enviar(url, {"acao": "salvar", "voto_id": voto(saida, "a.jpg"), "caixas": caixas})
+    assert "a.jpg" in (saida / "revisadas.txt").read_text()
+    status, dados = enviar(url, {"acao": "reabrir"})
+    assert status == 200, dados
+    assert dados["status"] == "pendente" and dados["situacao"] == "a_revisar"
+    assert dados["revisao"] is None and dados["final"] is None
+    assert not (saida / "labels" / "a.txt").exists()
+    assert "a.jpg" not in (saida / "revisadas.txt").read_text()
+    assert "a.jpg" not in (saida / "treino.txt").read_text()
+    # a revisão anterior fica no banco, mas não vale para as métricas
+    registro = next(r for r in formato.ler_registros(saida) if r["nome"] == "a.jpg")
+    assert registro["status"] == "pendente" and registro["revisao"] is None
+    with formato.abrir(saida) as con:
+        assert con.execute("SELECT COUNT(*) FROM revisoes r JOIN imagens i ON i.id = "
+                           "r.imagem_id WHERE i.nome = 'a.jpg'").fetchone()[0] == 1
+    _, fila = pedir_json(servidor + "/api/imagens")
+    assert "a.jpg" in [i["nome"] for i in fila["imagens"]]
+    # revisada de novo: uma revisão nova, que passa a valer
+    status, dados = enviar(url, {"acao": "salvar", "voto_id": voto(saida, "a.jpg"),
+                                 "tempo_ativo_s": 3, "caixas": []})
+    assert status == 200 and dados["revisao"]["tempo_ativo_s"] == 3
+    assert (saida / "labels" / "a.txt").read_text() == ""
+    # pendente não se reabre
+    status, dados = enviar(servidor + "/api/imagens/d.jpg", {"acao": "reabrir"})
+    assert status == 409 and "pendente" in dados["erro"]
+
+
+def test_reabrir_descartada_e_aprovada(servidor, saida):
+    import metricas
+    status, dados = enviar(servidor + "/api/imagens/f.jpg", {"acao": "reabrir"})
+    assert status == 200 and dados["situacao"] == "a_revisar"
+    # e.jpg, aprovada pelo voto e revisada, volta ao rótulo de consenso
+    assert (saida / "labels" / "e.txt").exists()
+    status, dados = enviar(servidor + "/api/imagens/e.jpg", {"acao": "reabrir"})
+    assert status == 200 and dados["situacao"] == "aprovada" and dados["revisao"] is None
+    assert (saida / "labels" / "e.txt").read_text() == \
+        formato.linha_yolo(1, (0.1, 0.1, 0.5, 0.5)) + "\n"
+    assert "e.jpg" in (saida / "treino.txt").read_text()
+    assert "e.jpg" not in (saida / "revisadas.txt").read_text()
+    registros = formato.ler_registros(saida)
+    assert not any("Inconsistência" in t
+                   for t in metricas.avisos(registros, metricas.medir(registros)))
+
+
 def test_put_sem_voto_e_com_voto_antigo(servidor, saida):
     status, erro = enviar(servidor + "/api/imagens/g.jpg", {"acao": "descartar", "voto_id": 1})
     assert status == 409 and "votar.py" in erro["erro"]

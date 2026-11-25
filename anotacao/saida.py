@@ -654,6 +654,16 @@ def _revisao_vigente(con, imagem_id):
                        (imagem_id,)).fetchone()
 
 
+def _revisao_valida(con, imagem):
+    """
+    A revisão vigente que explica o status, ou None: a de uma imagem pendente
+    é de antes de ela ser reaberta (reabrir) e não vale mais, mas fica no banco.
+    """
+    if imagem["status"] == "pendente":
+        return None
+    return _revisao_vigente(con, imagem["id"])
+
+
 def _caixas_revisao(con, revisao_id):
     return con.execute("SELECT * FROM caixas_revisao WHERE revisao_id = ? ORDER BY indice",
                        (revisao_id,)).fetchall()
@@ -676,7 +686,7 @@ def _caixas_finais(con, imagem):
     vigente, se pendente e aprovada. A revisão humana sempre vale mais.
     """
     if imagem["status"] == "revisada":
-        revisao = _revisao_vigente(con, imagem["id"])
+        revisao = _revisao_valida(con, imagem)
         if revisao is not None and revisao["acao"] == "salvar":
             return _caixas_revisao(con, revisao["id"])
     elif imagem["status"] == "pendente" and imagem["voto"] == "aprovada":
@@ -1160,7 +1170,7 @@ def revisar(saida, nome, pedido, agora):
                 raise RevisaoInvalida(f"imagem '{nome}' não está registrada", 404)
             if imagem["status"] != "pendente":
                 raise RevisaoInvalida(f"'{nome}' está {imagem['status']}; só pendentes são "
-                                      "editáveis (reabrir é a fase 5)", 409)
+                                      "editáveis; reabra antes", 409)
             voto = _voto_vigente(con, imagem["id"])
             if voto is None:
                 raise RevisaoInvalida(f"'{nome}' não foi votada: rode o votar.py antes", 409)
@@ -1179,6 +1189,28 @@ def revisar(saida, nome, pedido, agora):
     return ler_revisao(saida, nome)
 
 
+def reabrir(saida, nome):
+    """
+    Volta uma imagem revisada ou descartada a pendente, para revisar de novo
+    (um salvar ou descartar por engano). Não apaga nada: a revisão anterior
+    fica no banco, mas deixa de valer (_revisao_valida), e a próxima revisão é
+    uma linha nova. A data da reabertura não é gravada (o esquema não tem onde).
+    O rótulo volta a ser o do voto, se aprovada, ou some. Devolve o status anterior.
+    """
+    saida = Path(saida)
+    with abrir(saida) as con:
+        with transacao(con):
+            imagem = _imagem(con, nome)
+            if imagem is None:
+                raise RevisaoInvalida(f"imagem '{nome}' não está registrada", 404)
+            if imagem["status"] == "pendente":
+                raise RevisaoInvalida(f"'{nome}' já está pendente", 409)
+            con.execute("UPDATE imagens SET status = 'pendente' WHERE id = ?", (imagem["id"],))
+        _exportar_rotulo(con, saida, _imagem(con, nome))
+        exportar_listas(con, saida)
+    return imagem["status"]
+
+
 def ler_registros(saida):
     """
     O que o metricas.py (T10) mede, uma entrada por imagem registrada, na
@@ -1187,10 +1219,12 @@ def ler_registros(saida):
       [(nome da classe ou None, caixa)], propostas: [{anotador, limiar,
       caixas: [(classe, confianca, caixa)]}]}, as propostas que ele usou, na
       ordem dos anotadores, com todas as caixas (o limiar diz as visíveis);
-    - revisao (None sem revisão): a vigente, {acao, tempo_ativo_s, caixas:
+    - revisao (None sem revisão válida): a vigente, se a imagem não está
+      pendente (a de uma reaberta não vale mais), {acao, tempo_ativo_s, caixas:
       [(nome da classe, caixa, origem, desfecho)], removidas: quantas caixas
-      do voto ela apagou; 0 no teste, em que a união não vai à página}. Ela parte sempre do voto vigente: só pendentes são
-      votadas e revisadas, e a revisada não volta a pendente.
+      do voto ela apagou; 0 no teste, em que a união não vai à página}. Ela
+      parte sempre do voto vigente: só pendentes são votadas e revisadas, e
+      reabrir não vota de novo.
     Caixas normalizadas (x1, y1, x2, y2).
     """
     if not existe(saida):
@@ -1210,7 +1244,7 @@ def ler_registros(saida):
                     "caixas": [(nomes.get(c["classe_id"]), c["caixa"]) for c in caixas],
                     "propostas": [{"anotador": p["anotador"], "limiar": l, "caixas": p["caixas"]}
                                   for p, l in propostas]}
-            revisao = _revisao_vigente(con, imagem["id"])
+            revisao = _revisao_valida(con, imagem)
             if revisao is not None:
                 caixas = _caixas_revisao(con, revisao["id"])
                 n_voto = con.execute("SELECT COUNT(*) FROM caixas_voto WHERE voto_id = ?",
@@ -1227,7 +1261,7 @@ def ler_registros(saida):
 
 def ler_revisao(saida, nome):
     """
-    A revisão vigente da imagem, ou None: {imagem, acao, data, tempo_ativo_s,
+    A revisão vigente da imagem, ou None (sem revisão, ou reaberta): {imagem, acao, data, tempo_ativo_s,
     revisor, voto_id, caixas: [{id, caixa, origem, indice, anotador,
     desfecho}], removidas}. indice: na caixa do voto (origem voto) ou na
     proposta do anotador; removidas: os índices das caixas do voto que
@@ -1237,7 +1271,7 @@ def ler_revisao(saida, nome):
         return None
     with abrir(saida) as con:
         imagem = _imagem(con, nome)
-        revisao = None if imagem is None else _revisao_vigente(con, imagem["id"])
+        revisao = None if imagem is None else _revisao_valida(con, imagem)
         if revisao is None:
             return None
         anotador_de = {r["id"]: r["anotador"] for r in con.execute(

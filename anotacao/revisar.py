@@ -13,7 +13,9 @@ refaz do banco os arquivos gerados (saida.exportar). Escuta só em 127.0.0.1.
                                    final, status e revisão
     GET /api/metricas?auditoria=   as do metricas.py (T10); cegas, sem nada da
                                    auditoria, salvo com auditoria=1
-    PUT /api/imagens/<nome>        salva ou descarta uma pendente votada (saida.revisar)
+    PUT /api/imagens/<nome>        salva ou descarta uma pendente votada (saida.revisar),
+                                   ou, com {acao: "reabrir"}, volta uma revisada ou
+                                   descartada a pendente (saida.reabrir)
 
 A revisão parte do voto (votar.py): as caixas de consenso (treino) ou da união
 sem classe (teste) são a edição inicial, e as propostas dos anotadores que não
@@ -229,8 +231,11 @@ def criar_servidor(saida, classes, host="127.0.0.1", porta=8000):
                     raise ErroHTTP(HTTPStatus.BAD_REQUEST, "corpo não é JSON") from None
                 nome, _ = nome_valido(saida, url.path[len("/api/imagens/"):])
                 with trava:
-                    formato.revisar(saida, nome, pedido,
-                                    datetime.now().astimezone().isoformat(timespec="seconds"))
+                    if isinstance(pedido, dict) and pedido.get("acao") == "reabrir":
+                        formato.reabrir(saida, nome)
+                    else:
+                        formato.revisar(saida, nome, pedido,
+                                        datetime.now().astimezone().isoformat(timespec="seconds"))
                 self.enviar_json(detalhar(saida, url.path[len("/api/imagens/"):]))
             except ErroHTTP as erro:
                 self.enviar_json({"erro": str(erro)}, erro.status)

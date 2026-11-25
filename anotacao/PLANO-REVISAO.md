@@ -202,7 +202,7 @@ A fase 1 muda o formato sem mudar o que o usuário vê; as fases 2 e 3 já entre
 | 3 | [x] `7b123b9` | Edição básica: trocar classe, remover, aceitar, salvar e próxima, descartar (apaga o `.txt`); registro da revisão. `revisadas.txt` e `data.yaml` já vêm da fase 1. Só pendentes são editáveis | pytest da API; teste manual |
 | 3b | [x] | Armazenamento em SQLite (seção 6): `anotacoes.sqlite` no lugar de `imagens.csv`, `propostas/` e `revisoes/`; `labels/`, `revisadas.txt` e `data.yaml` gerados do banco; propostas versionadas; `--exportar`. Antes da fase 4, para o registro mudar de formato uma vez só | as da seção 6 |
 | 4 | [~] | Caixa por clique sobre as candidatas do anotador e desfazer/refazer (feitos, 2026-11-11; medição no `OBJETIVO.md`). Adiados pela decisão 12: desenhar à mão (arrastar, com lupa), mover e redimensionar (alças, setas, `C` para a próxima candidata sobreposta) e `caixa_ajustada` | pytest da API; teste no Chrome headless pelo protocolo de depuração |
-| 5 | [ ] | Reabrir revisadas; atalhos completos da seção 4. O seletor de anotador saiu: desde o T7 (2026-11-15), a edição parte do voto, com as propostas de todos os anotadores | teste manual |
+| 5 | [~] | Reabrir revisadas (feito, 2026-11-25: botão Reabrir, a revisão anterior fica no banco e deixa de valer); atalhos completos da seção 4. O seletor de anotador saiu: desde o T7 (2026-11-15), a edição parte do voto, com as propostas de todos os anotadores | teste manual |
 
 ## Decisões
 
