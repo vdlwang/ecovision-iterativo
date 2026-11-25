@@ -353,6 +353,29 @@ Cuidados ao ler:
 - **Aba Métricas** (`revisar.py`): a mesma medida, **cega por padrão**, porque quem a abre é o revisor. As auditadas contam com as reprovadas, o bloco da auditoria não aparece, e o voto mostra só o que a fila mostra (aprovadas fora da auditoria e a revisar, sem a taxa nem os motivos); senão, o revisor veria o contador da auditoria subir ao salvar uma auditada, ou deduziria quantas são. A opção "mostrar a auditoria" traz tudo, quebrando a cegueira; o `metricas.py` no terminal mostra sempre tudo. Clicar numa imagem da fila volta à revisão, e os atalhos de revisão não valem na aba.
 - Só conta a revisão vigente de cada imagem, e só a revisão salva entra na precisão e no recall (descartada não tem caixas finais). No teste, nenhuma caixa conta como removida: a união do voto não vai à página.
 
+## Retreino do YOLO
+
+`treinar.py` faz o fine-tuning de um YOLO sobre a base anotada (T12 do `OBJETIVO.md`): recebe o peso de partida e o diretório da anotação.
+
+```bash
+python anotacao/treinar.py yolo_models/taco/best.pt anotacoes
+python anotacao/treinar.py yolo11s.pt anotacoes --epocas 150 --lote 8 --nome coco-s
+```
+
+Antes de treinar, refaz do banco `labels/`, as listas e o `data.yaml` (como o `anotar.py --exportar`) e confere que `treino.txt` e `teste.txt` têm imagens: sem imagem de teste revisada, não treina, porque a base de teste é a validação. Avisa se as classes do modelo não são as do `data.yaml` (outro número ou outra ordem): o treino roda, mas a camada de classes parte do zero, como no `yolo11s` do COCO. O `best.pt` da equipe e os pesos do TACO têm as mesmas classes da base, na mesma ordem.
+
+| Opção | Padrão | Descrição |
+|---|---|---|
+| `--epocas` | 100 | Épocas |
+| `--paciencia` | 30 | Para depois de tantas épocas sem melhorar na validação |
+| `--lado` | 640 | Lado da imagem no treino (múltiplo de 32) |
+| `--lote` | 16 | Imagens por lote; `-1` escolhe pela memória da GPU |
+| `--dispositivo` | GPU, se houver | `0`, `0,1` ou `cpu` |
+| `--nome` | `<modelo>-<data e hora>` | Pasta em `<saida>/treinos/`; recusa uma que já existe |
+| `--semente` | 0 | Semente (o treino é determinístico) |
+
+O resto é o padrão do Ultralytics (otimizador, aumento de dados...). O resultado fica em `<saida>/treinos/<nome>/`: `weights/best.pt` (melhor na validação) e `last.pt`, os gráficos e o `args.yaml` do Ultralytics, e `treino.json`, com o peso de partida e o SHA-256 dele, os parâmetros, as versões do Ultralytics, do PyTorch e do Python, quantas imagens havia em cada lista e o início e o fim (RNF07). As métricas da validação são as da base de teste, que também escolheu o `best.pt`: leia-as como otimistas (decisão 19 do `OBJETIVO.md`), e compare modelos numa base externa (T13).
+
 ## Próximos passos
 
 O plano do framework de anotação e da página de revisão (escopo atual) está em [`PLANO-REVISAO.md`](PLANO-REVISAO.md); o sistema completo, com voto entre anotadores e bases de treino e teste, em [`OBJETIVO.md`](../OBJETIVO.md).
