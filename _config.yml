@@ -1,0 +1,32 @@
+# GitHub Pages (Jekyll). A página inicial é o README.md da raiz; os README
+# das pastas viram as páginas de cada parte (jekyll-readme-index), e os links
+# entre .md viram links entre páginas (jekyll-relative-links). Ambos vêm
+# ligados no GitHub Pages.
+
+title: EcoVision
+description: Esteira de reciclagem com visão computacional (YOLOv8 + ESP32)
+lang: pt-BR
+theme: jekyll-theme-cayman
+
+# O site do Pages tem limite de 1 GB, e o repositório passa disso por causa
+# das fotos do dataset e dos pesos. Ficam de fora os binários grandes, as
+# páginas HTML que só funcionam com o app rodando e as instruções para o
+# Claude Code. Tudo continua no repositório; só não é publicado.
+exclude:
+  - legado/database/        # ~1,3 GB de fotos do dataset
+  - legado/yolo_models/     # pesos (.pt)
+  - yolo_models/taco/       # pesos (.pt)
+  - "legado/Maquete Final/" # arquivos SketchUp/CAD
+  - legado/interface/canva/
+  - frontend/index.html     # entrada do app Vite, não é página
+  - frontend/src/
+  - frontend/package.json
+  - frontend/package-lock.json
+  - frontend/vite.config.ts
+  - anotacao/revisar.html   # página servida pelo revisar.py
+  - anotacao/tests/
+  - backend/tests/
+  - CLAUDE.md
+  - anotacao/CLAUDE.md
+  - run.sh
+  - run.bat
