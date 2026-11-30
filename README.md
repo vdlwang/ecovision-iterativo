@@ -4,7 +4,7 @@ Esteira de triagem de resíduos guiada por visão computacional. Uma webcam film
 
 <!-- IMAGEM (destaque): foto ou GIF da esteira montada em funcionamento, com um objeto sendo desviado pelo servo. Sugestão: docs/img/esteira.jpg ou docs/img/esteira.gif (GIF curto, < 5 MB). -->
 
-> **Origem:** o EcoVision (também chamado CyberReciclagem) foi o TCC de Engenharia de Computação da Poli-USP (2025) de **Vitor Santos** e **Nathan Santos**. Este repositório dá continuidade ao projeto a partir da versão final do TCC ([`vitor-scosta/Ecovision@d6f5181`](https://github.com/vitor-scosta/Ecovision/tree/d6f5181)), com correções e novas funcionalidades. A versão preliminar ([`vitor-scosta/tcc-testes`](https://github.com/vitor-scosta/tcc-testes)) fica em [`legado/`](https://github.com/vdlwang/ecovision-iterativo/tree/main/legado). O histórico de ambas foi preservado, e o que mudou desde a tese está no [CHANGELOG](CHANGELOG.md).
+> **Origem:** o EcoVision (também chamado CyberReciclagem) foi o TCC de Engenharia de Computação da Poli-USP (2025) de **Vitor Santos** e **Nathan Santos**. Este repositório dá continuidade ao projeto a partir da versão final do TCC (`vitor-scosta/Ecovision@d6f5181`), com correções e novas funcionalidades. A versão preliminar (`vitor-scosta/tcc-testes`) fica em [`legado/`](https://github.com/vdlwang/ecovision-iterativo/tree/main/legado). O histórico de ambas foi preservado, e o que mudou desde a tese está no [CHANGELOG](CHANGELOG.md).
 
 **Código:** [github.com/vdlwang/ecovision-iterativo](https://github.com/vdlwang/ecovision-iterativo)
 
