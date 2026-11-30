@@ -1,45 +1,47 @@
 # EcoVision - Sistema Inteligente de Reciclagem
 
-> **Origem:** este repositório dá continuidade ao EcoVision, TCC de Engenharia de Computação (Poli-USP, 2025) de **Vitor Santos** e **Nathan Santos**, com correções e melhorias. O ponto de partida é a versão final do TCC (`vitor-scosta/Ecovision@d6f5181`), que está na raiz. A versão preliminar (`vitor-scosta/tcc-testes`) fica em [`legado/`](legado/). O histórico de ambas foi preservado. O que mudou desde a tese está em [`CHANGELOG.md`](CHANGELOG.md).
+Esteira de triagem de resíduos guiada por visão computacional. Uma webcam filma a esteira, um modelo YOLOv8 identifica o material de cada objeto (plástico, metal, vidro ou papel) e um ESP32 move um servo que desvia o objeto para a saída correta.
 
-Sistema de controle para esteira rolante de centro de reciclagem. Uma webcam filma a esteira, um modelo YOLOv8 identifica o material (plástico, metal, vidro ou papel) e um ESP32 move um único servo para desviar o objeto para a saída correta.
+<!-- IMAGEM (destaque): foto ou GIF da esteira montada em funcionamento, com um objeto sendo desviado pelo servo. Sugestão: docs/img/esteira.jpg ou docs/img/esteira.gif (GIF curto, < 5 MB). -->
 
-## Arquitetura
+> **Origem:** o EcoVision (também chamado CyberReciclagem) foi o TCC de Engenharia de Computação da Poli-USP (2025) de **Vitor Santos** e **Nathan Santos**. Este repositório dá continuidade ao projeto a partir da versão final do TCC ([`vitor-scosta/Ecovision@d6f5181`](https://github.com/vitor-scosta/Ecovision/tree/d6f5181)), com correções e novas funcionalidades. A versão preliminar ([`vitor-scosta/tcc-testes`](https://github.com/vitor-scosta/tcc-testes)) fica em [`legado/`](https://github.com/vdlwang/ecovision-iterativo/tree/main/legado). O histórico de ambas foi preservado, e o que mudou desde a tese está no [CHANGELOG](CHANGELOG.md).
 
-```
-┌─────────────┐          ┌──────────────┐          ┌─────────────┐
-│   Webcam    │──USB────▶│   Python     │──Serial─▶│   ESP32     │
-│   (câmera)  │          │   Backend    │          │             │
-└─────────────┘          │              │          └─────────────┘
-                         │  - YOLO v8   │               │
-┌─────────────┐          │  - WebSocket │               │
-│   React     │◀─────────│  - OpenCV    │               ▼
-│  Frontend   │ ws://    └──────────────┘          ┌─────────────┐
-└─────────────┘                                    │ Servo+Motor │
-                                                   └─────────────┘
-```
+**Código:** [github.com/vdlwang/ecovision-iterativo](https://github.com/vdlwang/ecovision-iterativo)
 
-O backend lê a câmera, roda o YOLO e, quando o centro de um objeto cruza uma faixa horizontal do quadro (ROI), envia ao ESP32 o ângulo configurado para aquele material. Ao mesmo tempo, transmite os quadros e as detecções ao frontend por WebSocket.
+## Como funciona
 
-| Parte | Pasta | Documentação |
-|-------|-------|--------------|
-| Backend (Python: YOLO + WebSocket + serial) | `backend/` | [`backend/README.md`](backend/README.md) |
-| Frontend (React + Vite) | `frontend/` | [`frontend/README.md`](frontend/README.md) |
-| Firmware (ESP32, PlatformIO) | `firmware/` | [`firmware/README.md`](firmware/README.md) |
-| Pesos do YOLO | `yolo_models/taco/` | [`yolo_models/README.md`](yolo_models/README.md) |
-| Anotação assistida (Grounding DINO → rótulos YOLO) | `anotacao/` | [`anotacao/README.md`](anotacao/README.md) |
-| Diagramas (PlantUML) | `docs/diagrams/` | |
-| Versão preliminar do TCC (scripts, datasets, middleware, maquete) | `legado/` | [`legado/README.md`](legado/README.md) |
-| Problemas fora do código (modelo, dados, montagem, repositório) | | [`PROBLEMAS.md`](PROBLEMAS.md) |
-| Mudanças desde a tese (tag `tese-final`) | | [`CHANGELOG.md`](CHANGELOG.md) |
-| Objetivo do sistema completo e tarefas (anotação por voto, revisão, retreino) | | [`OBJETIVO.md`](OBJETIVO.md) |
+O backend lê a câmera, roda o YOLO e rastreia cada objeto. Quando o centro de um objeto cruza uma faixa horizontal do quadro (ROI), o backend envia ao ESP32 o ângulo configurado para aquele material, e o servo desvia o objeto. Ao mesmo tempo, transmite os quadros e as detecções por WebSocket para a interface web, onde se acompanha a esteira e se ajustam ângulos, confiança e câmera.
+
+![Arquitetura do backend: threads de câmera, YOLO e serial, servidor WebSocket e captura de quadros](docs/diagrams/backend-arquitetura.png)
+
+<!-- IMAGEM: captura de tela do painel Monitor no navegador, com o vídeo da esteira, as caixas de detecção e os cartões de foco/exposição. Sugestão: docs/img/monitor.png. -->
+
+| Parte | Função | Documentação |
+|-------|--------|--------------|
+| [`backend/`](https://github.com/vdlwang/ecovision-iterativo/tree/main/backend) | Python: câmera, YOLO, rastreamento, WebSocket e serial | [backend](backend/README.md) |
+| [`frontend/`](https://github.com/vdlwang/ecovision-iterativo/tree/main/frontend) | Interface web (React + Vite) | [frontend](frontend/README.md) |
+| [`firmware/`](https://github.com/vdlwang/ecovision-iterativo/tree/main/firmware) | ESP32 (PlatformIO): servo e motores da esteira | [firmware](firmware/README.md) |
+| [`yolo_models/`](https://github.com/vdlwang/ecovision-iterativo/tree/main/yolo_models) | Pesos do YOLOv8 (TACO e ajustes finos da equipe) | [modelos](yolo_models/README.md) |
+| [`anotacao/`](https://github.com/vdlwang/ecovision-iterativo/tree/main/anotacao) | Anotação assistida das imagens da esteira e retreino | [anotação](anotacao/README.md) |
+| [`docs/diagrams/`](https://github.com/vdlwang/ecovision-iterativo/tree/main/docs/diagrams) | Diagramas (draw.io e PlantUML) | |
+| [`legado/`](https://github.com/vdlwang/ecovision-iterativo/tree/main/legado) | Versão preliminar do TCC: scripts, fotos, middleware, maquete | [legado](legado/README.md) |
+
+<!-- IMAGEM: foto da eletrônica montada (ESP32, ponte H L298N, servo MG996R), de preferência com as ligações visíveis. Sugestão: docs/img/eletronica.jpg. Alternativa: esquema de ligação (Fritzing ou draw.io) com os pinos de firmware/README.md. -->
+
+## Próximos passos: melhorar o detector com as imagens da esteira
+
+O modelo atual foi ajustado com poucas fotos da equipe. O objetivo deste repositório é fechar o ciclo: capturar imagens da própria esteira, anotá-las com três modelos de famílias diferentes, aceitar só o que os três concordam (voto 3oo3), revisar o resto à mão e usar a base resultante para retreinar e avaliar o YOLO. O plano completo e o estado de cada tarefa estão em [OBJETIVO](OBJETIVO.md).
+
+![Ciclo de captura, anotação por voto, revisão humana, treino e avaliação do YOLO](docs/diagrams/diagrama_v3.png)
+
+<!-- IMAGEM: exemplo de anotação, a mesma imagem da esteira com as caixas dos três anotadores lado a lado e o resultado do voto. Pode ser gerada com anotacao/visualizar.py. Sugestão: docs/img/voto.png. -->
 
 ## Requisitos
 
 - **Python 3.12+** (as versões fixadas em `backend/requirements.txt` foram testadas com o 3.14)
 - **Node.js 18+** e npm
 - **PlatformIO** (CLI ou extensão do VS Code), para gravar o firmware
-- **Hardware:** webcam, ESP32 DevKit, servo MG996R, ponte H L298N e os motores DC da esteira
+- **Hardware:** webcam (testado com a Logitech C920), ESP32 DevKit, servo MG996R, ponte H L298N e os motores DC da esteira
 
 ## Instalação
 
@@ -61,7 +63,7 @@ cd firmware && pio run -t upload && cd ..
 
 ## Execução
 
-Ajuste `serial_port` em `backend/config.json` (`COM8` por padrão; no Linux, algo como `/dev/ttyUSB0`). O arquivo não é versionado: é criado com os valores padrão na primeira execução do backend. Os demais campos estão em [`backend/README.md`](backend/README.md).
+Ajuste `serial_port` em `backend/config.json` (`COM8` por padrão; no Linux, algo como `/dev/ttyUSB0`). O arquivo não é versionado: é criado com os valores padrão na primeira execução do backend. Os demais campos estão na [documentação do backend](backend/README.md).
 
 ```bash
 ./run.sh                                  # Windows: run.bat
@@ -81,8 +83,10 @@ Para testar só a comunicação com o ESP32: `python backend/testes_serial.py`.
 ## Limitações conhecidas
 
 - **O acionamento não acompanha a posição do objeto:** a esteira não para, e o servo fica 5 s em posição. Cada objeto é rastreado e dispara uma vez ao cruzar a faixa, mas os que cruzam nesse intervalo não são separados (o log avisa).
-- **Iluminação não controlada:** a câmera fica com exposição e balanço de branco automáticos, então a imagem muda com o que passa na esteira, e com pouca luz o fps cai (15 na C920). A exposição pode ser travada pelo Monitor, mas luz fixa é melhoria futura (`backend/PLANO-CAPTURA.md`, 6b).
+- **Iluminação não controlada:** a câmera fica com exposição e balanço de branco automáticos, então a imagem muda com o que passa na esteira, e com pouca luz o fps cai (15 na C920). A exposição pode ser travada pelo Monitor, mas luz fixa é melhoria futura ([plano de captura](backend/PLANO-CAPTURA.md), 6b).
 - **O login é simulado:** não há autenticação real.
+
+Problemas fora do código (dados do ajuste fino, montagem, tamanho do repositório) estão em [PROBLEMAS](PROBLEMAS.md).
 
 ## Licença
 
