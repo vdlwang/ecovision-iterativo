@@ -66,8 +66,6 @@ CONFIG_PADRAO = {
         "glass": 130,
         "paper": 110
     },
-    # Para onde o servo volta depois de cada acionamento (e onde fica parado)
-    "servo_repouso": 175,
     "servo_actuation_seconds": 5.0,
     # detection_cooldown: ignorado; o disparo é uma vez por objeto rastreado (T15)
     "captura": PADROES_CAPTURA,
@@ -178,7 +176,6 @@ def read_serial_loop(ser):
             log.info("ESP32: %s", line)
             if state.motor.linha_recebida(line):
                 log.warning("ESP32 reiniciou: motor marcado como desligado")
-                enviar_repouso(ser)  # o reset volta o firmware ao repouso padrão
 
 def motor_on(ser):
     """Liga o motor da esteira (o estado só muda se o comando foi enviado)"""
@@ -187,19 +184,6 @@ def motor_on(ser):
 def motor_off(ser):
     """Desliga o motor da esteira (o estado só muda se o comando foi enviado)"""
     state.motor.comando(False, send_line(ser, "MOTOR OFF"), time.monotonic())
-
-def enviar_repouso(ser):
-    """Manda ao ESP32 o ângulo de repouso do servo (config['servo_repouso']).
-
-    O firmware não guarda o valor: volta ao padrão dele (175°) a cada reset,
-    então ele é reenviado em toda conexão e quando o ESP32 anuncia o boot.
-    """
-    angulo = config['servo_repouso']
-    if not isinstance(angulo, int) or isinstance(angulo, bool) or not 0 <= angulo <= 180:
-        log.error("servo_repouso inválido (%r): precisa ser um inteiro de 0 a 180; "
-                  "o ESP32 fica com o repouso que já tinha", angulo)
-        return False
-    return send_line(ser, f"REPOUSO {angulo}")
 
 def send_angle(ser, angle):
     """Envia ângulo para o servo"""
@@ -252,13 +236,10 @@ async def websocket_handler(websocket):
 
                 # Salvar configuração
                 elif data.get('type') == 'save_config':
-                    repouso_antes = config['servo_repouso']
                     config.update({k: v for k, v in data.items() if k != 'type'})
                     config.pop('type', None)  # chave gravada por versões anteriores
                     salvar_config()
                     log.info("Configuração salva em config.json")
-                    if config['servo_repouso'] != repouso_antes and state.serial_port is not None:
-                        enviar_repouso(state.serial_port)
                 
             except Exception as e:
                 log.exception("Erro ao processar mensagem WebSocket: %s", e)
@@ -388,7 +369,6 @@ def manter_serial():
         avisou = False
         state.serial_port = ser
         log.info("Serial conectada: %s", config['serial_port'])
-        enviar_repouso(ser)  # abrir a porta reiniciou o ESP32 (repouso padrão)
         if partida:
             motor_on(ser)  # liga o motor ao iniciar o backend
             partida = False

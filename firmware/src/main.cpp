@@ -6,17 +6,13 @@
 #define PINO_IN2  23
 #define SERVO_PIN 32
 
+// Posição de repouso do servo: no boot e depois de cada acionamento
+#define ANGULO_REPOUSO 0
+
 Servo motor;
 
 // ---- FILA p/ SERVO ----
 QueueHandle_t qServoAngles = NULL;
-
-// ---- POSIÇÃO DE REPOUSO DO SERVO ----
-// Para onde o servo volta depois de cada acionamento. O backend manda
-// REPOUSO <n> com o valor do config.json (servo_repouso) a cada conexão;
-// até lá vale o padrão
-#define REPOUSO_PADRAO 175
-volatile int angulo_repouso = REPOUSO_PADRAO;
 
 // ---- FLAG GLOBAL: LIGA/DESLIGA MOTORES ----
 volatile bool motors_enabled = false; // começa desligado
@@ -37,21 +33,15 @@ void motorControl(void *pvParameters) {
   }
 }
 
-// Lê um inteiro de 0 a 180 (sem a checagem, toInt() devolve 0 para qualquer
-// texto e o servo iria para 0°). Devolve -1 se o texto não for um ângulo
-int leAngulo(const String &texto) {
-  if (texto.length() == 0 || texto.length() > 3) return -1;
+// Enfileira o ângulo se o texto for um inteiro de 0 a 180 (sem isso, toInt()
+// devolve 0 para qualquer texto e o servo iria para 0°)
+bool enfileiraAngulo(const String &texto) {
+  if (texto.length() == 0 || texto.length() > 3) return false;
   for (unsigned int i = 0; i < texto.length(); i++) {
-    if (!isDigit(texto[i])) return -1;
+    if (!isDigit(texto[i])) return false;
   }
   int ang = texto.toInt();
-  return ang > 180 ? -1 : ang;
-}
-
-// Enfileira o ângulo se o texto for um inteiro de 0 a 180
-bool enfileiraAngulo(const String &texto) {
-  int ang = leAngulo(texto);
-  if (ang < 0) return false;
+  if (ang > 180) return false;
   if (xQueueSend(qServoAngles, &ang, 0) != pdTRUE) {
     Serial.println("ERR: fila do servo cheia.");
   }
@@ -61,7 +51,7 @@ bool enfileiraAngulo(const String &texto) {
 // ======== ÚNICA leitora da Serial ========
 void serialTask(void *pvParameters) {
   String line;
-  Serial.println("Comandos: <angulo 0..180> | SERVO <angulo> | REPOUSO <angulo> | MOTOR ON | MOTOR OFF | PING");
+  Serial.println("Comandos: <angulo 0..180> | SERVO <angulo> | MOTOR ON | MOTOR OFF | PING");
   for (;;) {
     while (Serial.available() > 0) {
       char c = (char)Serial.read();
@@ -88,16 +78,6 @@ void serialTask(void *pvParameters) {
             String arg = up.substring(6);
             arg.trim();
             if (!enfileiraAngulo(arg)) Serial.println("ERR: angulo invalido (0..180).");
-          } else if (up.startsWith("REPOUSO ")) {
-            String arg = up.substring(8);
-            arg.trim();
-            int ang = leAngulo(arg);
-            if (ang < 0) {
-              Serial.println("ERR: angulo invalido (0..180).");
-            } else {
-              angulo_repouso = ang;  // a task do servo o aplica quando estiver livre
-              Serial.printf("OK REPOUSO %d\n", ang);
-            }
           } else if (!enfileiraAngulo(up)) {
             // número puro é o mesmo que SERVO <n>
             Serial.println("ERR: comando invalido.");
@@ -113,21 +93,12 @@ void serialTask(void *pvParameters) {
 }
 
 // ======== TASK do SERVO (consome fila) ========
-// Só esta task move o servo (fora o setup): um REPOUSO novo é aplicado aqui,
-// com a fila vazia, e não no meio de um acionamento
 void servoControl(void *pvParameters) {
   int angle = 0;
-  int repouso_aplicado = REPOUSO_PADRAO;
   while (1) {
-    if (xQueueReceive(qServoAngles, &angle, pdMS_TO_TICKS(50)) != pdTRUE) {
-      int repouso = angulo_repouso;
-      if (repouso != repouso_aplicado) {
-        motor.write(repouso);
-        repouso_aplicado = repouso;
-      }
-    } else {
+    if (xQueueReceive(qServoAngles, &angle, portMAX_DELAY) == pdTRUE) {
       if (angle < 0) angle = 0;
-      if (angle > 180) angle = 180;
+      if (angle > 180) angle = 175;
       motor.write(angle);
       Serial.printf("Servo movido para %d graus\n", angle);
       // mantém posição por 5 s com o LED piscando
@@ -138,8 +109,7 @@ void servoControl(void *pvParameters) {
         vTaskDelay(pdMS_TO_TICKS(200));
       }
       digitalWrite(LED_PIN, motors_enabled ? HIGH : LOW);
-      repouso_aplicado = angulo_repouso;
-      motor.write(repouso_aplicado);   // retorna ao repouso
+      motor.write(ANGULO_REPOUSO);   // retorna ao repouso
     }
   }
 }
@@ -155,7 +125,7 @@ void setup() {
   ESP32PWM::allocateTimer(3);
   motor.setPeriodHertz(50);
   motor.attach(SERVO_PIN, 500, 2400);
-  motor.write(REPOUSO_PADRAO);   // repouso até o backend mandar o do config.json
+  motor.write(ANGULO_REPOUSO);   // posição de repouso, a mesma para onde o servo volta
   digitalWrite(LED_PIN, LOW);
 
   Serial.begin(115200);

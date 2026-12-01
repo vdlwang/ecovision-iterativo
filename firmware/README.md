@@ -27,9 +27,9 @@ Três tarefas FreeRTOS:
 
 - `serialTask`: única leitora da serial; interpreta os comandos.
 - `motorControl`: com o motor ligado, aplica PWM 255 no IN1 (velocidade fixa, um sentido).
-- `servoControl`: consome uma fila de até 8 ângulos; move o servo, mantém 5 s e volta à posição de repouso. Um `REPOUSO` novo é aplicado quando a fila esvazia, não no meio de um acionamento.
+- `servoControl`: consome uma fila de até 8 ângulos; move o servo, mantém 5 s e volta para 0° (`ANGULO_REPOUSO`).
 
-No boot, o motor começa **desligado** até receber `MOTOR ON`, e o servo vai para a posição de repouso padrão (175°, `REPOUSO_PADRAO`). O backend manda em seguida `REPOUSO <n>` com o `servo_repouso` do `config.json`; o firmware não guarda o valor, então um reset volta ao padrão até o backend reenviar.
+No boot, o motor começa **desligado** até receber `MOTOR ON`, e o servo vai para a posição de repouso (0°).
 
 ## Comandos Serial (115200 baud, terminados em `\n`)
 
@@ -38,7 +38,6 @@ No boot, o motor começa **desligado** até receber `MOTOR ON`, e o servo vai pa
 | `MOTOR ON` | `OK MOTOR ON` | Liga a esteira |
 | `MOTOR OFF` | `OK MOTOR OFF` | Desliga a esteira |
 | `SERVO <n>` | `Servo movido para <n> graus` | Enfileira o ângulo `n` |
-| `REPOUSO <n>` | `OK REPOUSO <n>` | Muda a posição de repouso para `n` (0..180) |
 | `<n>` (0–180) | `Servo movido para <n> graus` | Igual a `SERVO <n>` |
 | `PING` | `PONG` | Testa a comunicação, sem mover nada |
 

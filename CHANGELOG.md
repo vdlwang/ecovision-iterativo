@@ -41,6 +41,7 @@ O que mudou em relação à versão final do TCC, marcada pela tag `tese-final` 
 ### Firmware
 
 - Comando inválido responde `ERR: ...` e não move o servo (antes, `PING` virava 0°); ângulos fora de 0..180 são recusados; `PING` → `PONG`; o servo vai para 175° no boot; o LED da placa acende com o motor e pisca durante cada acionamento (`1f08106`).
+- O repouso do servo (boot e volta depois de cada acionamento) passa de 175° a 0°, na constante `ANGULO_REPOUSO`.
 
 ## 3. Limpeza (sem mudança de comportamento)
 
@@ -84,7 +85,6 @@ O que mudou em relação à versão final do TCC, marcada pela tag `tese-final` 
 - **Reabrir uma revisão** (`revisar.py`, `34fac3a`): o botão Reabrir volta a pendente uma imagem salva ou descartada por engano; a revisão anterior fica no banco e deixa de valer, e o rótulo volta ao do voto.
 - **Busca com todas as classes** (`revisar.py`, `34fac3a`): a busca de classe não para mais em 9 opções, e, com o campo vazio, lista todas as classes (sugestões, depois as usadas e as do anotador, depois as demais), para percorrer com as setas e `PgUp`/`PgDn`.
 - **Janela Δ na importação** (T4, `40e76d5`): o `anotacao/importar.py` lê o horário de captura (EXIF, senão o nome das fotos de celular) e põe no mesmo conjunto (treino ou teste) as imagens a menos de `--janela` segundos uma da outra, contando as já importadas; avisa se um grupo já estava nos dois conjuntos. O banco da anotação passa ao esquema v7 (`imagens.capturada_em`); saídas v6 são recusadas e têm de ser reimportadas (detalhes no `anotacao/README.md`).
-- **Repouso do servo no `config.json`**: o ângulo para onde o servo volta depois de cada acionamento deixa de ser 175° fixo no firmware e passa a ser `servo_repouso` (padrão 175), ajustável no painel de cancelas. O firmware ganha o comando `REPOUSO <n>` (aplicado com a fila do servo vazia, nunca no meio de um acionamento) e continua com 175° no boot; o backend manda o valor a cada conexão da serial, quando o ESP32 anuncia o boot e quando a UI salva um valor novo. Precisa regravar o firmware; um firmware antigo responde `ERR: comando invalido.` e fica em 175°.
 
 ## Ainda como na tese
 
