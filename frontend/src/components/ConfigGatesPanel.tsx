@@ -26,6 +26,9 @@ export function ConfigGatesPanel() {
     { name: 'Papel', key: 'paper', servoAngle: 110, icon: '📄', color: 'bg-blue-600' },
   ]);
 
+  // Para onde o servo volta depois de cada acionamento (servo_repouso)
+  const [repouso, setRepouso] = useState(175);
+
   const [connected, setConnected] = useState(false);
   const { connected: wsConnected, send } = useStableWebSocket(BACKEND_WS_URL, {
     onMessage: (event) => {
@@ -38,6 +41,9 @@ export function ConfigGatesPanel() {
             servoAngle: data.class_to_angle[m.key] ?? m.servoAngle
           }));
           setMaterials(newMaterials);
+        }
+        if (data.type === 'config' && typeof data.servo_repouso === 'number') {
+          setRepouso(data.servo_repouso);
         }
       } catch (error) {
         // Silencioso
@@ -73,6 +79,7 @@ export function ConfigGatesPanel() {
         acc[m.key] = m.servoAngle;
         return acc;
       }, {} as Record<string, number>),
+      servo_repouso: repouso,
     };
 
     if (send(config)) {
@@ -145,6 +152,39 @@ export function ConfigGatesPanel() {
                   </div>
                 </div>
               ))}
+            </div>
+          </Card>
+
+          <Card className="bg-neutral-900 border-neutral-800 p-4 md:p-6">
+            <div className="flex items-center gap-3 mb-3 md:mb-4">
+              <div className="flex-1 min-w-0">
+                <h3 className="text-white text-base md:text-lg">Posição de Repouso</h3>
+                <p className="text-neutral-400 text-xs md:text-sm">
+                  Para onde o servo volta depois de cada acionamento: {repouso}°
+                </p>
+              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => testServo(repouso, 'Repouso')}
+                className="bg-neutral-700 border-neutral-600 text-white hover:bg-neutral-600 text-xs md:text-sm flex-shrink-0"
+              >
+                <RotateCw className="w-3 h-3 md:w-4 md:h-4 md:mr-2" />
+                <span className="hidden md:inline">Testar</span>
+              </Button>
+            </div>
+            <Slider
+              min={0}
+              max={180}
+              step={5}
+              value={[repouso]}
+              onValueChange={([value]) => setRepouso(value)}
+              className="w-full"
+            />
+            <div className="flex justify-between text-xs text-neutral-500 mt-1">
+              <span>0°</span>
+              <span>90°</span>
+              <span>180°</span>
             </div>
           </Card>
 

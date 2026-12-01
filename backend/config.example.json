@@ -12,6 +12,7 @@
     "glass": 130,
     "paper": 110
   },
+  "servo_repouso": 175,
   "servo_actuation_seconds": 5.0,
   "captura": {
     "ativa": false,

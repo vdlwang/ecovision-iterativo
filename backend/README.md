@@ -44,12 +44,13 @@ Lido na inicialização a partir de `backend/config.json`. Se o arquivo não exi
 | `confidence` | Confiança mínima das detecções. O YOLO roda com `CONF_MINIMA_MODELO` (0.1) e o filtro é feito a cada quadro, então vale na hora (valores abaixo de 0.1 só depois de reiniciar) |
 | `roi_y_min`, `roi_y_max` | Faixa horizontal do quadro (fração da altura) em que o centro do objeto dispara o servo |
 | `class_to_angle` | Ângulo do servo por material: chaves `plastic`, `metal`, `glass`, `paper` |
+| `servo_repouso` | Ângulo para onde o servo volta depois de cada acionamento (padrão 175). O backend o manda ao ESP32 (`REPOUSO <n>`) a cada conexão da serial, quando o ESP32 reinicia e quando a UI salva um valor novo |
 | `servo_actuation_seconds` | Tempo em que o sistema fica ocupado após cada disparo |
 | `captura` | Captura de quadros para a anotação (abaixo): `ativa`, `pasta`, `intervalo_s`, `travessia_s`, `diferenca_minima`, `qualidade_jpeg` |
 | `camera` | O que pedir à câmera (abaixo, "Câmera"): `largura`, `altura`, `fourcc`, `fps`, `exposicao`, `temperatura_cor`, `foco`, `ganho`, `imgsz` |
 | `detection_cooldown` | Ignorado (era usado pela variante removida `ecovision_local.py`); o disparo é uma vez por objeto rastreado |
 
-`serial_port`, `baud_rate`, `camera_index`, `camera` e `model_path` só passam a valer depois de reiniciar o backend. `confidence`, `class_to_angle` e a ROI valem na hora.
+`serial_port`, `baud_rate`, `camera_index`, `camera` e `model_path` só passam a valer depois de reiniciar o backend. `confidence`, `class_to_angle`, `servo_repouso` e a ROI valem na hora.
 
 ## Captura para a anotação (T4)
 

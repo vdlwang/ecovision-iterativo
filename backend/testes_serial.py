@@ -38,6 +38,7 @@ def print_help():
         "Comandos:\n"
         "  <angulo>                -> posiciona o servo (0..180; ex.: 50, 110, 130, 150)\n"
         "  SERVO <angulo>          -> posiciona o servo (0..180)\n"
+        "  REPOUSO <angulo>        -> muda a posição de repouso do servo (0..180)\n"
         "  MOTOR ON                -> liga motor\n"
         "  MOTOR OFF               -> desliga motor\n"
         "  PING                    -> teste de comunicação (responde PONG; firmware antigo move o servo a 0°)\n"
@@ -72,10 +73,20 @@ def main():
             print_help()
             continue
 
-        # Aceita MOTOR ON/OFF, PING, SERVO X, ou número puro (ângulo)
+        # Aceita MOTOR ON/OFF, PING, SERVO X, REPOUSO X, ou número puro (ângulo)
         to_send = None
         if lower in ("motor on", "motor off", "ping"):
             to_send = cmd.upper()
+        elif lower.startswith("repouso "):
+            try:
+                ang = int(lower.split()[1])
+            except Exception:
+                print("Uso: REPOUSO <angulo>")
+                continue
+            if not 0 <= ang <= 180:
+                print("Ângulo inválido: use 0..180.")
+                continue
+            to_send = f"REPOUSO {ang}"
         elif lower.startswith("servo "):
             # SERVO <angulo>
             try:
