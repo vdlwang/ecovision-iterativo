@@ -27,9 +27,9 @@ Três tarefas FreeRTOS:
 
 - `serialTask`: única leitora da serial; interpreta os comandos.
 - `motorControl`: com o motor ligado, aplica PWM 255 no IN1 (velocidade fixa, um sentido).
-- `servoControl`: consome uma fila de até 8 ângulos; move o servo, mantém 5 s e volta para 10° (`ANGULO_REPOUSO`; em 0°, no pulso mínimo, o servo segurava a cancela frouxa). A ida é direta; a volta é uma rampa suave (`VELOCIDADE_RETORNO_GRAUS_S`, 90°/s em média), porque o tranco da volta fazia a cancela de MDF vibrar. Um ângulo que chega durante a rampa a interrompe e é atendido na hora.
+- `servoControl`: consome uma fila de até 8 ângulos; move o servo, mantém 5 s e volta para 5° (`ANGULO_REPOUSO`; em 0°, no pulso mínimo, o servo segurava a cancela frouxa). A ida é direta; a volta é uma rampa suave (`VELOCIDADE_RETORNO_GRAUS_S`, 90°/s em média), porque o tranco da volta fazia a cancela de MDF vibrar. Um ângulo que chega durante a rampa a interrompe e é atendido na hora.
 
-No boot, o motor começa **desligado** até receber `MOTOR ON`, e o servo vai para a posição de repouso (10°).
+No boot, o motor começa **desligado** até receber `MOTOR ON`, e o servo vai para a posição de repouso (5°).
 
 ## Comandos Serial (115200 baud, terminados em `\n`)
 

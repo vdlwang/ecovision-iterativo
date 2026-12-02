@@ -41,7 +41,7 @@ O que mudou em relação à versão final do TCC, marcada pela tag `tese-final` 
 ### Firmware
 
 - Comando inválido responde `ERR: ...` e não move o servo (antes, `PING` virava 0°); ângulos fora de 0..180 são recusados; `PING` → `PONG`; o servo vai para 175° no boot; o LED da placa acende com o motor e pisca durante cada acionamento (`1f08106`).
-- O repouso do servo (boot e volta depois de cada acionamento) passa de 175° a 10°, na constante `ANGULO_REPOUSO` (em 0°, no pulso mínimo de 500 µs, o servo segurava a cancela frouxa).
+- O repouso do servo (boot e volta depois de cada acionamento) passa de 175° a 5°, na constante `ANGULO_REPOUSO` (em 0°, no pulso mínimo de 500 µs, o servo segurava a cancela frouxa).
 - A volta ao repouso é uma rampa suave (~90°/s em média, partindo e chegando devagar) em vez de um salto, que fazia a cancela de MDF entrar em ressonância com o servo. A ida continua direta, e um ângulo novo interrompe a rampa.
 
 ## 3. Limpeza (sem mudança de comportamento)

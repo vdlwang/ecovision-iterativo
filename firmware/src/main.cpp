@@ -8,7 +8,7 @@
 
 // Posição de repouso do servo: no boot e depois de cada acionamento. Não é 0°
 // porque, no pulso mínimo (500 µs), o servo segurava a cancela frouxa
-#define ANGULO_REPOUSO 10
+#define ANGULO_REPOUSO 5
 
 // Pulso do servo nos extremos (0° e 180°), em microssegundos
 #define PULSO_MIN_US 500
