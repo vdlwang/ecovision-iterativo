@@ -9,6 +9,16 @@
 // Posição de repouso do servo: no boot e depois de cada acionamento
 #define ANGULO_REPOUSO 0
 
+// Pulso do servo nos extremos (0° e 180°), em microssegundos
+#define PULSO_MIN_US 500
+#define PULSO_MAX_US 2400
+
+// Volta ao repouso em rampa, não de uma vez: o tranco da volta fazia a
+// cancela de MDF entrar em ressonância com o servo. Velocidade média da
+// rampa (a curva acelera e freia, com pico 1,5x) e intervalo entre passos
+#define VELOCIDADE_RETORNO_GRAUS_S 90
+#define PASSO_RAMPA_MS 10
+
 Servo motor;
 
 // ---- FILA p/ SERVO ----
@@ -93,13 +103,47 @@ void serialTask(void *pvParameters) {
 }
 
 // ======== TASK do SERVO (consome fila) ========
+// Posição atual do servo (pulso em µs); só a task do servo e o setup a mudam
+int pulso_atual_us = PULSO_MIN_US;
+
+int anguloParaPulso(int angulo) {
+  return PULSO_MIN_US + (long)angulo * (PULSO_MAX_US - PULSO_MIN_US) / 180;
+}
+
+void moveServo(int pulso_us) {
+  motor.writeMicroseconds(pulso_us);
+  pulso_atual_us = pulso_us;
+}
+
+// Leva o servo ao repouso em rampa suave (smoothstep: parte e chega com
+// velocidade zero). Se um ângulo novo chega à fila no meio, a rampa para e
+// devolve true com ele em *angulo, para o acionamento não esperar a volta
+bool voltaAoRepouso(int *angulo) {
+  int de = pulso_atual_us;
+  int para = anguloParaPulso(ANGULO_REPOUSO);
+  float graus = abs(para - de) * 180.0f / (PULSO_MAX_US - PULSO_MIN_US);
+  int passos = (int)(graus * 1000.0f / VELOCIDADE_RETORNO_GRAUS_S / PASSO_RAMPA_MS);
+  for (int i = 1; i <= passos; i++) {
+    float t = (float)i / passos;
+    float s = t * t * (3.0f - 2.0f * t);
+    moveServo(de + (int)((para - de) * s));
+    if (xQueueReceive(qServoAngles, angulo, pdMS_TO_TICKS(PASSO_RAMPA_MS)) == pdTRUE) {
+      return true;
+    }
+  }
+  moveServo(para);
+  return false;
+}
+
 void servoControl(void *pvParameters) {
   int angle = 0;
+  bool pendente = false;  // ângulo recebido durante a volta ao repouso
   while (1) {
-    if (xQueueReceive(qServoAngles, &angle, portMAX_DELAY) == pdTRUE) {
+    if (pendente || xQueueReceive(qServoAngles, &angle, portMAX_DELAY) == pdTRUE) {
+      pendente = false;
       if (angle < 0) angle = 0;
-      if (angle > 180) angle = 175;
-      motor.write(angle);
+      if (angle > 180) angle = 180;
+      moveServo(anguloParaPulso(angle));  // a ida é direta: tem de chegar antes do objeto
       Serial.printf("Servo movido para %d graus\n", angle);
       // mantém posição por 5 s com o LED piscando
       bool aceso = false;
@@ -109,7 +153,7 @@ void servoControl(void *pvParameters) {
         vTaskDelay(pdMS_TO_TICKS(200));
       }
       digitalWrite(LED_PIN, motors_enabled ? HIGH : LOW);
-      motor.write(ANGULO_REPOUSO);   // retorna ao repouso
+      pendente = voltaAoRepouso(&angle);
     }
   }
 }
@@ -124,8 +168,8 @@ void setup() {
   ESP32PWM::allocateTimer(2);
   ESP32PWM::allocateTimer(3);
   motor.setPeriodHertz(50);
-  motor.attach(SERVO_PIN, 500, 2400);
-  motor.write(ANGULO_REPOUSO);   // posição de repouso, a mesma para onde o servo volta
+  motor.attach(SERVO_PIN, PULSO_MIN_US, PULSO_MAX_US);
+  moveServo(anguloParaPulso(ANGULO_REPOUSO));   // posição de repouso, a mesma para onde o servo volta
   digitalWrite(LED_PIN, LOW);
 
   Serial.begin(115200);
