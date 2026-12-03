@@ -83,6 +83,7 @@ Opções de um anotador só:
 | Opção | Padrão | |
 |---|---|---|
 | `--owlv2-frase` | `{}` | `owlv2`: modelo da consulta de cada prompt, com `{}` no lugar dele (ex.: `"a photo of a {}"`). Fica gravada nos `parametros` da proposta |
+| `--yolo-classes` | `modelo` | `yolo`: `modelo` propõe qualquer classe do modelo que esteja em `nomes` do `classes.yaml` (menos `Background`), e não só as de `classes`: o YOLO sugere ao revisor classes que os de vocabulário aberto não procuram. `lista` restringe às de `classes`, como antes de 2026-12-03 |
 | `--yolo-lado` | `640` | `yolo`: lado maior da imagem na entrada da rede, múltiplo de 32 (o do treino do `best.pt`). 960 e 1280 não melhoram a cobertura nas fotos de validação |
 
 ### Votar
@@ -288,7 +289,7 @@ Uma classe de `classes` com `reserva: true` só vence numa caixa quando nenhuma 
 
 O prompt é o que mais muda o resultado. Prefira descrições visuais curtas ("cardboard box" em vez de "corrugated carton"), e use `--previa` para conferir. Uma classe pode ter **vários prompts** (`prompt: [glass jar, glass food jar]`): a confiança dela é a maior entre eles. Serve para objetos diferentes na mesma classe (garrafa amassada e garrafa de água em `Clear plastic bottle`), mas um prompt a mais também atrai objetos de outras classes; meça com o `avaliar.py` (seção 5 do `OBJETIVO.md`).
 
-Como cada caixa recebe uma classe: o Grounding DINO dá uma pontuação por token do texto, e a confiança de uma classe é a maior entre os tokens do seu prompt; o OWLv2 dá uma pontuação por consulta, uma consulta por prompt (ou pela frase de `--owlv2-frase`), em cada fragmento da imagem, e a classe fica com a maior das suas; o YOLO dá a pontuação de cada uma das suas 61 classes em cada âncora, e só as de `classes.yaml` contam. Nos três, vence a classe de maior confiança.
+Como cada caixa recebe uma classe: o Grounding DINO dá uma pontuação por token do texto, e a confiança de uma classe é a maior entre os tokens do seu prompt; o OWLv2 dá uma pontuação por consulta, uma consulta por prompt (ou pela frase de `--owlv2-frase`), em cada fragmento da imagem, e a classe fica com a maior das suas; o YOLO dá a pontuação de cada uma das suas 61 classes em cada âncora, e contam todas as que estão em `nomes`, menos `Background` (com `--yolo-classes lista`, só as de `classes`). Nos três, vence a classe de maior confiança.
 
 ## Avaliação
 

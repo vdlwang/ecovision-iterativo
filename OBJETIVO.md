@@ -408,6 +408,22 @@ Como terceiro anotador do voto (uma caixa por imagem, região da lona), o `yolov
 
 **Relação com outras tarefas**: o T11 (classes novas pela página) é o caminho para o revisor acrescentar uma classe no meio da revisão; este plano escolhe a lista inicial. O voto 2oo3 e a preferência pelo objeto inteiro sobre a parte, na caixa única do Grounding DINO (ambos discutidos em 2026-11-25), ficam para depois desta medida, porque a ampliação muda a cobertura de todos os anotadores.
 
+### YOLO com todas as classes (2026-12-03)
+
+O anotador `yolo` só propunha as classes de `classes` do `classes.yaml` (as 6 que os de vocabulário aberto procuram) e descartava as outras colunas da rede. Desde 2026-12-03, propõe qualquer classe do modelo que esteja em `nomes`, menos `Background` (`--yolo-classes modelo`, o padrão; `lista` é o comportamento anterior).
+
+Medida no lote 2 (63 imagens revisadas, 61 objetos em 23 classes), com região de interesse `[0, 0.12, 1, 0.88]`, o `best-20261201` (treinado só com o lote 1), o Grounding DINO e o OWLv2 com as 6 classes, e a avaliação nas 60 classes (objeto de classe fora da lista conta como erro). Em 0,20:
+
+| YOLO | Objetos cobertos | Acertos com classe (de 61) | Classe certa entre os cobertos | Material certo |
+|---|---|---|---|---|
+| Só as 6 de `classes` | 25% | 10 | 67% | 87% |
+| As 60 do modelo | 75% | 24 | 52% | 72% |
+
+- **Voto: neutro.** 37 das 46 caixas do YOLO caem em classes que o DINO e o OWLv2 não procuram, então não formam consenso com eles: o 3oo3 vai de 2 para 1 aprovação; o 2oo3 com o YOLO obrigatório na maioria (por objeto), de 7 para 5, todas certas.
+- **Revisão: ganho.** A classe certa aparece entre as sugestões do conflito em 41 dos 61 objetos, contra 25 antes; a primeira sugestão acerta 26 (24 antes), porque a ordem (mais anotadores, depois confiança) favorece o par DINO + OWLv2.
+- **Por que não preencher a classe da maioria 2oo3** no lugar do conflito (proposta discutida no mesmo dia): a maioria 2oo3 erra metade (17 de 34 objetos), e as maiorias só de DINO + OWLv2 acertam 10 de 27; as com o YOLO, 7 de 7. Preencher poria a classe errada na tela em quase 2 de cada 3 casos do par (viés de automação, decisão 16), para poupar uma tecla de uma revisão que leva ~11,5 s por objeto. O conflito fica, e é ele que leva as sugestões do YOLO ao revisor.
+- **Ressalvas**: 61 objetos de um lote; verdade revisada a partir do voto da lista fixa. As medidas do vocabulário dinâmico (T18) que levaram a esta estão na branch `feature/vocabulario-dinamico`.
+
 ## 6. Pipeline de anotação (planejado em 2026-11-11)
 
 O fluxo do diagrama v3, do lado da anotação, em passos separados que se podem rodar um de cada vez ou encadeados por um `pipeline.py`:

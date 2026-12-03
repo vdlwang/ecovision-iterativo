@@ -238,7 +238,9 @@ class Detector:
     estão em main()); criar(classes, args); e, na instância, versao, parametros
     e anotar(imagem) -> [(id da classe, confianca, (x1, y1, x2, y2) normalizada)],
     todas as caixas a partir do piso. parametros traz confianca e
-    confianca_classe, os limiares de leitura (saida.separar()).
+    confianca_classe, os limiares de leitura (saida.separar()). Opcional:
+    classes, a lista em que os ids de anotar() se referem, se não for a
+    recebida em criar() (o yolo, com --yolo-classes modelo).
     """
 
     nome = None
@@ -459,6 +461,34 @@ class Owlv2(Detector):
         return pontuacoes, caixas_owlv2(saida.pred_boxes[0].cpu().tolist(), *imagem.size)
 
 
+# Classes do modelo que não são objeto: o YOLO não as propõe nem com
+# --yolo-classes modelo (o best.pt tem Background, que a equipe acrescentou)
+CLASSES_NAO_OBJETO = {"Background"}
+
+
+def classes_yolo(classes, nomes, nomes_modelo, modo="modelo"):
+    """
+    As classes que o anotador yolo propõe e, para cada uma, o id dela no
+    modelo: (lista de classes, colunas). modo "lista": as de classes.yaml
+    (colunas_yolo). modo "modelo": todas as do modelo que estão em nomes (o
+    espaço dos rótulos), menos CLASSES_NAO_OBJETO, na ordem do modelo; a que
+    está em classes.yaml leva o registro dela (material, reserva), as outras
+    só o nome. Assim o YOLO sugere ao revisor classes que os de vocabulário
+    aberto não procuram (OBJETIVO.md, seção 5, medida de 2026-12-03).
+    """
+    if modo == "lista":
+        return classes, colunas_yolo(classes, nomes_modelo)
+    if modo != "modelo":
+        raise ValueError(f"modo das classes do YOLO: 'modelo' ou 'lista', não {modo!r}")
+    do_yaml = {c["nome"]: c for c in classes}
+    validos = set(nomes) - CLASSES_NAO_OBJETO
+    escolhidas = [(i, n) for i, n in sorted(nomes_modelo.items()) if n in validos]
+    if not escolhidas:
+        raise ValueError("nenhuma classe do modelo YOLO está em 'nomes' do classes.yaml")
+    return ([do_yaml.get(n, {"nome": n}) for _, n in escolhidas],
+            [i for i, _ in escolhidas])
+
+
 def colunas_yolo(classes, nomes_modelo):
     """
     Para cada classe de classes.yaml, o id dela no modelo YOLO (nomes_modelo:
@@ -476,10 +506,13 @@ class Yolo(Detector):
     """
     YOLO de conjunto fechado (Ultralytics), por padrão o best.pt da equipe
     (YOLOv8s do TACO com fine-tuning nas fotos do projeto). Não usa os
-    prompts: as classes de classes.yaml são casadas pelo nome com as do
-    modelo. pontuar() devolve a saída crua da rede, antes do NMS do
-    Ultralytics: a pontuação de cada classe de classes.yaml em cada âncora, e
-    a classe vencedora sai só entre elas, como nos outros detectores.
+    prompts. Por padrão (--yolo-classes modelo) propõe qualquer classe do
+    modelo que esteja em 'nomes' do classes.yaml, e não só as de 'classes':
+    em self.classes ficam as que ele usa, e é por elas que o anotar.py dá o
+    nome às caixas. Com --yolo-classes lista, só as de 'classes', casadas
+    pelo nome. pontuar() devolve a saída crua da rede, antes do NMS do
+    Ultralytics: a pontuação de cada uma dessas classes em cada âncora, e a
+    classe vencedora sai só entre elas, como nos outros detectores.
     """
 
     nome = "yolo"
@@ -492,17 +525,27 @@ class Yolo(Detector):
         grupo.add_argument("--yolo-lado", type=int, default=cls.LADO_PADRAO,
                            help="lado maior da imagem na entrada da rede, múltiplo de 32 "
                                 f"(padrão: {cls.LADO_PADRAO}, o do treino do best.pt)")
+        grupo.add_argument("--yolo-classes", choices=("modelo", "lista"), default="modelo",
+                           help="modelo: propõe qualquer classe do modelo que esteja em "
+                                "'nomes' (menos Background); lista: só as de 'classes' do "
+                                "classes.yaml, como os de vocabulário aberto (padrão: modelo)")
 
     @classmethod
     def argumentos(cls, args):
-        return {"lado": args.yolo_lado}
+        return {"lado": args.yolo_lado, "modo_classes": args.yolo_classes,
+                "nomes": carregar_nomes(args.classes)}
 
-    def __init__(self, classes, lado=LADO_PADRAO, **kwargs):
+    def __init__(self, classes, lado=LADO_PADRAO, modo_classes="lista", nomes=None, **kwargs):
         if lado <= 0 or lado % 32:
             raise ValueError(f"--yolo-lado tem de ser múltiplo positivo de 32: {lado}")
+        if modo_classes == "modelo" and nomes is None:
+            raise ValueError("--yolo-classes modelo precisa de 'nomes'")
         self.lado = lado
+        self.modo_classes = modo_classes
+        self.nomes = nomes
         super().__init__(classes, **kwargs)
         self.parametros["lado"] = lado
+        self.parametros["classes"] = modo_classes
 
     def carregar(self):
         import torch
@@ -516,7 +559,16 @@ class Yolo(Detector):
             caminho = DIR_SCRIPT.parent / caminho   # relativo à raiz do repositório
         print(f"Carregando {caminho} em {self.dispositivo}...")
         yolo = YOLO(str(caminho))
-        self.colunas = colunas_yolo(self.classes, yolo.names)
+        do_yaml = self.classes
+        self.classes, self.colunas = classes_yolo(do_yaml, self.nomes, yolo.names,
+                                                  self.modo_classes)
+        self.n_classes = len(self.classes)
+        self.reservas = frozenset(i for i, c in enumerate(self.classes) if c.get("reserva"))
+        if self.modo_classes == "modelo":
+            fora = sorted({c["nome"] for c in do_yaml} - {c["nome"] for c in self.classes})
+            if fora:
+                print(f"Aviso: classes de classes.yaml que o modelo não tem: {', '.join(fora)}")
+            print(f"{self.n_classes} classes do modelo em uso")
         self.rede = yolo.model.to(self.dispositivo).eval()
         passo = int(self.rede.stride.max())
         # Mesmo pré-processamento do predict() do Ultralytics: lado maior em
@@ -525,7 +577,7 @@ class Yolo(Detector):
 
     def pontuar(self, imagem):
         """
-        As âncoras da rede (8400 a 640x640, menos com a sobra cortada) com alguma classe de classes.yaml
+        As âncoras da rede (8400 a 640x640, menos com a sobra cortada) com alguma das classes em uso
         a partir do piso: tensor (caixas, classes) e as caixas na imagem
         original, normalizadas.
         """
@@ -703,6 +755,9 @@ def main(argv=None):
         if args.previa:
             (args.saida / "previa" / args.pasta).mkdir(parents=True, exist_ok=True)
         anotador = ANOTADORES[args.anotador].criar(classes, args)
+        # As classes em que o anotador dá as caixas: as de classes.yaml, ou
+        # outras (o yolo, com --yolo-classes modelo)
+        classes = getattr(anotador, "classes", classes)
         # Os limiares de leitura vão na execução; um anotador que não os define
         # recebe os da linha de comando
         parametros = {"confianca": args.confianca, "confianca_classe": args.confianca_classe,

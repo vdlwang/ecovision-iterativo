@@ -436,3 +436,51 @@ def test_main_nome_separa_o_anotador_do_tipo(ambiente):
     assert formato.anotadores(saida) == ["falso-b"]
     with pytest.raises(SystemExit):
         anotar.main(base + ["--nome", "Maiúsculo"])
+
+
+def test_classes_yolo_do_modelo():
+    nomes = ["Garrafa", "Tampa", "Lata", "Isopor", "Background"]
+    modelo = {0: "Lata", 1: "Isopor", 2: "Garrafa", 3: "Background", 4: "Desconhecida"}
+    classes, colunas = anotar.classes_yolo(CLASSES, nomes, modelo)
+    # as do modelo que estão em nomes, menos Background, na ordem do modelo;
+    # as de classes.yaml levam o registro delas
+    assert [c["nome"] for c in classes] == ["Lata", "Isopor", "Garrafa"]
+    assert colunas == [0, 1, 2]
+    assert classes[0] is CLASSES[2] and classes[1] == {"nome": "Isopor"}
+    # lista: só as de classes.yaml, e todas têm de existir no modelo
+    with pytest.raises(ValueError, match="Tampa"):
+        anotar.classes_yolo(CLASSES, nomes, modelo, "lista")
+    classes, colunas = anotar.classes_yolo(CLASSES[::2], nomes, modelo, "lista")
+    assert [c["nome"] for c in classes] == ["Garrafa", "Lata"] and colunas == [2, 0]
+    with pytest.raises(ValueError, match="nenhuma"):
+        anotar.classes_yolo(CLASSES, ["Outra"], modelo)
+    with pytest.raises(ValueError, match="modo"):
+        anotar.classes_yolo(CLASSES, nomes, modelo, "todas")
+
+
+def test_yolo_opcao_classes(tmp_path):
+    caminho = tmp_path / "classes.yaml"
+    caminho.write_text(yaml.safe_dump({"nomes": ["Garrafa", "Tampa", "Lata", "Isopor"],
+                                       "classes": CLASSES}), encoding="utf-8")
+    _, args = anotar.ler_argumentos(["--anotador", "yolo", "--classes", str(caminho)])
+    assert anotar.Yolo.argumentos(args) == {
+        "lado": 640, "modo_classes": "modelo", "nomes": ["Garrafa", "Tampa", "Lata", "Isopor"]}
+    _, args = anotar.ler_argumentos(["--anotador", "yolo", "--yolo-classes", "lista"])
+    assert anotar.Yolo.argumentos(args)["modo_classes"] == "lista"
+
+
+def test_main_usa_as_classes_do_anotador(ambiente, monkeypatch):
+    """Um anotador com classes próprias (o yolo do modelo) dá o nome por elas, e o hash também."""
+    _, saida, base = ambiente
+    proprias = [{"nome": "Tampa"}, {"nome": "Lata"}, {"nome": "Fundo"}]   # ids 0 e 2 em DETECCOES
+    original = AnotadorFalso.criar
+
+    def criar(classes, args):
+        anotador = original(classes, args)
+        anotador.classes = proprias
+        return anotador
+    monkeypatch.setattr(AnotadorFalso, "criar", staticmethod(criar))
+    anotar.main(base)
+    proposta = proposta_de(saida, "l1_a.jpg")
+    assert [c[0] for c in proposta["caixas"]] == ["Fundo", "Tampa"]
+    assert proposta["classes"] == formato.hash_classes(proprias)

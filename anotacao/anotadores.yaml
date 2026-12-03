@@ -7,7 +7,7 @@
 #   tipo:   o anotador do anotar.py (--anotador): grounding-dino, owlv2, yolo
 #   opcoes: opcional; opções do anotar.py sem o '--': as de detecção (modelo,
 #           piso, confianca, confianca-classe, iou, area-maxima, contencao) e
-#           as do próprio tipo (owlv2-frase, yolo-lado). Sem elas, valem os
+#           as do próprio tipo (owlv2-frase, yolo-lado, yolo-classes). Sem elas, valem os
 #           padrões do anotar.py. Cada execução grava a versão e os parâmetros
 #           que usou, e a votação grava esta configuração (RNF07).
 #
