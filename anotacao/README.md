@@ -384,6 +384,7 @@ Antes de treinar, refaz do banco `labels/`, as listas e o `data.yaml` (como o `a
 | `--dispositivo` | GPU, se houver | `0`, `0,1` ou `cpu` |
 | `--nome` | `<modelo>-<data e hora>`, com `coco-` antes num peso oficial | Pasta em `<saida>/treinos/`; recusa uma que já existe |
 | `--semente` | 0 | Semente (o treino é determinístico) |
+| `--sem-matriz` | — | Não gera a matriz de confusão por material ao fim |
 
 O resto é o padrão do Ultralytics (otimizador, aumento de dados...). O resultado fica em `<saida>/treinos/<nome>/`: `weights/best.pt` (melhor na validação) e `last.pt`, os gráficos e o `args.yaml` do Ultralytics, e `treino.json`, com o peso de partida (e se é um oficial baixado) e o SHA-256 dele, os parâmetros, as versões do Ultralytics, do PyTorch e do Python, quantas imagens havia em cada lista e o início e o fim (RNF07). As métricas da validação são as da base de teste, que também escolheu o `best.pt`: leia-as como otimistas (decisão 19 do `OBJETIVO.md`), e compare modelos numa base externa (T13).
 
