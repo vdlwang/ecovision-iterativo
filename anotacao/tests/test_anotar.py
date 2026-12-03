@@ -364,9 +364,17 @@ def test_main_max_caixas_guarda_as_mais_confiantes_depois_da_regiao(tmp_path, am
     fotos, saida, base = ambiente
     classes = base[base.index("--classes") + 1]
     anotar.main(base + ["--max-caixas", "1"])
-    [caixa] = proposta_de(saida, "l1_a.jpg")["caixas"]
-    assert caixa[1] == max(conf for _, conf, _ in DETECCOES["a"])
-    assert proposta_de(saida, "l1_a.jpg")["parametros"]["max_caixas"] == 1
+    proposta = proposta_de(saida, "l1_a.jpg")
+    # as duas ficam gravadas, da mais confiante para a menos; só a primeira é
+    # visível, e a outra (0,42, acima do limiar) vira candidata do clique
+    assert [c[1] for c in proposta["caixas"]] == sorted(
+        (conf for _, conf, _ in DETECCOES["a"]), reverse=True)
+    assert proposta["parametros"]["max_caixas"] == 1
+    visiveis, candidatas = formato.separar(proposta)
+    assert list(visiveis) == [0] and [k for k, _, _ in candidatas] == [1]
+    # --max-candidatas 0: só a visível é gravada, como antes de 2026-12-03
+    anotar.main(base + ["--max-caixas", "1", "--max-candidatas", "0", "--sobrescrever"])
+    assert len(proposta_de(saida, "l1_a.jpg")["caixas"]) == 1
     # a região vem antes: fora dela, a mais confiante não conta
     importar.main([str(fotos / "a.jpg"), "-o", str(saida), "--lote", "l2", "--regiao",
                    "0", "0", "0.3", "1", "--classes", classes])
@@ -408,7 +416,8 @@ def test_main_grava_tudo_e_os_limiares_de_leitura(ambiente):
     # A proposta guarda todas as caixas, com a classe; os limiares vão em parametros
     assert [(c[0], c[1]) for c in proposta["caixas"]] == [
         ("Lata", 0.91), ("Garrafa", 0.42)]
-    assert proposta["parametros"] == {"confianca": 0.5, "confianca_classe": 0.95, "max_caixas": 0}
+    assert proposta["parametros"] == {"confianca": 0.5, "confianca_classe": 0.95, "max_caixas": 0,
+                                      "max_candidatas": anotar.MAX_CANDIDATAS_PADRAO}
     visiveis, candidatas = formato.separar(proposta)
     assert list(visiveis) == [0] and visiveis[0][3] is False  # 0,91 < 0,95: sem classe
     assert [k for k, _, _ in candidatas] == [1]

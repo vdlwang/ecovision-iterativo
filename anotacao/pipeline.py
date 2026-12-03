@@ -166,8 +166,9 @@ def main(argv=None):
     parser.add_argument("--previa", action="store_true",
                         help="grava também previa/<anotador>/<nome>.jpg")
     parser.add_argument("--max-caixas", type=int,
-                        help="caixas guardadas por imagem por cada anotador, as mais "
-                             "confiantes; 0 guarda todas (padrão: o do anotar.py, "
+                        help="caixas visíveis por imagem por cada anotador, as mais "
+                             "confiantes; as demais ficam como candidatas do clique; 0 sem "
+                             "teto (padrão: o do anotar.py, "
                              f"{anotar.MAX_CAIXAS_PADRAO}: um objeto por captura)")
     grupo = parser.add_argument_group("importação", "como no importar.py; só com entradas")
     grupo.add_argument("--lote", help="nome do lote de captura")

@@ -184,8 +184,9 @@ def decisor(limiares=None, limiar_iou=IOU_VOTO):
         for proposta, limiar in zip(propostas, limiares or [None] * len(propostas)):
             limiar = formato.limiares(proposta)[0] if limiar is None else limiar
             usados.append(limiar)
+            mostrar = formato.indices_visiveis(proposta, limiar)
             visiveis = [(k, c) for k, c in enumerate(formato.caixas_normalizadas(proposta))
-                        if c[1] >= limiar]
+                        if k in mostrar]
             indices.append([k for k, _ in visiveis])
             listas.append([c for _, c in visiveis])
         if conjunto == "teste":

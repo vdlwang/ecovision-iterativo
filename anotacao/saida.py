@@ -596,21 +596,45 @@ def limiares(proposta):
             float(parametros.get("confianca_classe", 0.0)))
 
 
+def max_visiveis(proposta):
+    """
+    Quantas caixas da proposta podem ser visíveis: o max_caixas gravado pelo
+    anotador; None (sem teto) se 0 ou se faltar. Desde 2026-12-03 o anotador
+    guarda também as caixas além dessas, como candidatas do clique.
+    """
+    n = (proposta.get("parametros") or {}).get("max_caixas")
+    return n or None
+
+
+def indices_visiveis(proposta, limiar=None):
+    """
+    Os índices das caixas visíveis da proposta: as com confianca >= limiar (o
+    de leitura gravado, se None), só as max_visiveis() mais confiantes. As
+    demais são candidatas. Toda leitura de "visível" passa por aqui.
+    """
+    limiar = limiares(proposta)[0] if limiar is None else limiar
+    acima = sorted((k for k, c in enumerate(caixas_normalizadas(proposta)) if c[1] >= limiar),
+                   key=lambda k: -caixas_normalizadas(proposta)[k][1])
+    return set(acima[:max_visiveis(proposta)])
+
+
 def separar(proposta):
     """
     Aplica os limiares de leitura da proposta (decisão 16):
     - visiveis: {índice na proposta: (classe, confianca, caixa, classe_visivel)},
-      as caixas com confianca >= confianca, que a página mostra; classe_visivel
-      é False abaixo de confianca_classe, e a página não recebe a classe (o
-      revisor a dá sem ver a do anotador);
-    - candidatas: [(índice, confianca, caixa)], as de baixo, para a caixa por
+      as caixas de indices_visiveis() (confianca >= confianca, no máximo
+      max_caixas), que a página mostra; classe_visivel é False abaixo de
+      confianca_classe, e a página não recebe a classe (o revisor a dá sem
+      ver a do anotador);
+    - candidatas: [(índice, confianca, caixa)], as demais, para a caixa por
       clique.
     O índice é o da lista completa, estável qualquer que seja o limiar.
     """
     confianca, confianca_classe = limiares(proposta)
     visiveis, candidatas = {}, []
+    mostrar = indices_visiveis(proposta)
     for k, (classe, conf, caixa) in enumerate(caixas_normalizadas(proposta)):
-        if conf >= confianca:
+        if k in mostrar:
             visiveis[k] = (classe, conf, caixa, conf >= confianca_classe)
         else:
             candidatas.append((k, conf, caixa))
@@ -1000,8 +1024,9 @@ def voto_para_revisao(saida, nome, nomes):
     candidatas = [candidata(*max(c["membros"], key=confianca), "proposta")
                   for c in caixas_voto if c["membros"]] if teste else []
     for proposta, limiar in propostas:
-        for k, (_, conf, _) in enumerate(proposta["caixas"]):
-            if conf < limiar:
+        visiveis = indices_visiveis(proposta, limiar)
+        for k in range(len(proposta["caixas"])):
+            if k not in visiveis:
                 candidatas.append(candidata(proposta["anotador"], k, "candidata"))
     unicas = []
     for c in sorted(candidatas, key=lambda c: c["conf"], reverse=True):
@@ -1113,7 +1138,7 @@ def validar_caixas(caixas, nomes, propostas, caixas_voto, teste=False):
                 raise RevisaoInvalida(f"caixa {i}: a proposta de {anotador} não tem a caixa "
                                       f"{indice}")
             _, conf, original = proposta["caixas"][indice]
-            if (conf >= limiar) != (origem == "proposta"):
+            if (indice in indices_visiveis(proposta, limiar)) != (origem == "proposta"):
                 raise RevisaoInvalida(f"caixa {i}: a caixa {indice} de {anotador} não é "
                                       f"{'visível' if origem == 'proposta' else 'candidata'}")
             chave, desfecho, linha = (anotador, indice), "adicionada", (proposta["id"], indice)
@@ -1217,8 +1242,9 @@ def ler_registros(saida):
     ordem de registro: {nome, conjunto, status, voto, revisao}.
     - voto (None sem voto): o vigente, {resultado, motivo, auditoria, caixas:
       [(nome da classe ou None, caixa)], propostas: [{anotador, limiar,
-      caixas: [(classe, confianca, caixa)]}]}, as propostas que ele usou, na
-      ordem dos anotadores, com todas as caixas (o limiar diz as visíveis);
+      caixas: [(classe, confianca, caixa)], visiveis: [índices]}]}, as
+      propostas que ele usou, na ordem dos anotadores, com todas as caixas e
+      os índices das visíveis (indices_visiveis);
     - revisao (None sem revisão válida): a vigente, se a imagem não está
       pendente (a de uma reaberta não vale mais), {acao, tempo_ativo_s, caixas:
       [(nome da classe, caixa, origem, desfecho)], removidas: quantas caixas
@@ -1242,7 +1268,8 @@ def ler_registros(saida):
                     "resultado": voto["resultado"], "motivo": voto["motivo"],
                     "auditoria": bool(voto["auditoria"]),
                     "caixas": [(nomes.get(c["classe_id"]), c["caixa"]) for c in caixas],
-                    "propostas": [{"anotador": p["anotador"], "limiar": l, "caixas": p["caixas"]}
+                    "propostas": [{"anotador": p["anotador"], "limiar": l, "caixas": p["caixas"],
+                                   "visiveis": sorted(indices_visiveis(p, l))}
                                   for p, l in propostas]}
             revisao = _revisao_valida(con, imagem)
             if revisao is not None:

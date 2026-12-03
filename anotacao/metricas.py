@@ -201,8 +201,10 @@ def medir_anotadores(registros, limiar_iou=IOU_PADRAO):
             continue
         verdade = [(classe, caixa) for classe, caixa, _, _ in rev["caixas"]]
         for proposta in r["voto"]["propostas"]:
-            previstas = [(classe, caixa) for classe, conf, caixa in proposta["caixas"]
-                         if conf >= proposta["limiar"]]
+            previstas = [(classe, caixa) for k, (classe, conf, caixa)
+                         in enumerate(proposta["caixas"])
+                         if k in proposta.get("visiveis", ())
+                         or ("visiveis" not in proposta and conf >= proposta["limiar"])]
             m = contas.setdefault(r["conjunto"], {}).setdefault(
                 proposta["anotador"], {"imagens": 0, "previstas": 0, "objetos": 0,
                                        "localizacao": 0, "classe": 0})

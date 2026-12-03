@@ -225,6 +225,15 @@ def carregar_pares(saida, anotador, indice_verdade, nomes, correcoes):
     return pares, sem_rotulo, fora
 
 
+def visiveis(deteccoes, proposta, limiar):
+    """
+    As detecções visíveis num limiar, como a página e o voto as veem
+    (saida.indices_visiveis): as de confiança >= limiar, só as max_caixas
+    mais confiantes. deteccoes já vem da mais confiante para a menos.
+    """
+    return [d for d in deteccoes if d[1] >= limiar][:formato.max_visiveis(proposta)]
+
+
 def medir_cobertura(pares, limiares, materiais):
     """
     Por limiar: objetos cobertos (alguma caixa com IoU >= 0,5, qualquer classe),
@@ -234,8 +243,8 @@ def medir_cobertura(pares, limiares, materiais):
     resultado = {}
     for limiar in limiares:
         c = Counter()
-        for _, _, deteccoes, verdade in pares:
-            dets = [d for d in deteccoes if d[1] >= limiar]
+        for _, proposta, deteccoes, verdade in pares:
+            dets = visiveis(deteccoes, proposta, limiar)
             casados = casar_sem_classe(dets, verdade)
             c["objetos"] += len(verdade)
             c["cobertos"] += len(casados)
@@ -264,8 +273,8 @@ def medir_deteccao(pares, limiares):
     resultado = {}
     for limiar in limiares:
         tp = fp = fn = 0
-        for _, _, deteccoes, verdade in pares:
-            a, b, c = casar([d for d in deteccoes if d[1] >= limiar], verdade)
+        for _, proposta, deteccoes, verdade in pares:
+            a, b, c = casar(visiveis(deteccoes, proposta, limiar), verdade)
             tp, fp, fn = tp + a, fp + b, fn + c
         resultado[limiar] = {"acertos": tp, "falsos_positivos": fp, "falsos_negativos": fn,
                              "precisao": tp / (tp + fp) if tp + fp else 0.0,
@@ -283,7 +292,7 @@ def medir_confusao(pares):
     matriz = Counter()
     for _, proposta, deteccoes, verdade in pares:
         confianca, _ = formato.limiares(proposta)
-        dets = [d for d in deteccoes if d[1] >= confianca]
+        dets = visiveis(deteccoes, proposta, confianca)
         cobertas = {vi: "outra" if dets[di][0] is None else dets[di][0]
                     for di, vi in casar_sem_classe(dets, verdade)}
         for vi, (real, _) in enumerate(verdade):
@@ -313,17 +322,17 @@ def medir_faixas(pares, faixas=FAIXAS):
 def medir_clique(pares):
     """
     Caixa por clique, como a página a oferece: nos objetos que nenhuma caixa
-    visível cobre, as candidatas (abaixo do limiar de leitura) que contêm o
-    centro do objeto, menos as quase iguais a uma visível, da mais confiante
-    para a menos. Conta se a 1ª e se uma das 3 primeiras têm IoU >= 0,75.
+    visível cobre, as candidatas (as não visíveis: abaixo do limiar ou além
+    do max_caixas) que contêm o centro do objeto, menos as quase iguais a uma
+    visível, da mais confiante para a menos. Conta se a 1ª e se uma das 3 primeiras têm IoU >= 0,75.
     """
     c = Counter()
     for _, proposta, deteccoes, verdade in pares:
         confianca, _ = formato.limiares(proposta)
-        visiveis = [d for d in deteccoes if d[1] >= confianca]
-        candidatas = [d for d in deteccoes if d[1] < confianca]
+        mostradas = visiveis(deteccoes, proposta, confianca)
+        candidatas = [d for d in deteccoes if d not in mostradas]
         c["candidatas"] += len(candidatas)
-        cobertas = {vi for _, vi in casar_sem_classe(visiveis, verdade)}
+        cobertas = {vi for _, vi in casar_sem_classe(mostradas, verdade)}
         for vi, (_, caixa) in enumerate(verdade):
             if vi in cobertas:
                 continue
@@ -331,7 +340,7 @@ def medir_clique(pares):
             cx, cy = (caixa[0] + caixa[2]) / 2, (caixa[1] + caixa[3]) / 2
             no_ponto = [d for d in candidatas
                         if d[2][0] <= cx <= d[2][2] and d[2][1] <= cy <= d[2][3]
-                        and not any(anotar.iou(v[2], d[2]) >= IOU_PRESENTE for v in visiveis)]
+                        and not any(anotar.iou(v[2], d[2]) >= IOU_PRESENTE for v in mostradas)]
             ious = [anotar.iou(d[2], caixa) for d in no_ponto]
             c["primeira"] += any(i >= IOU_CLIQUE for i in ious[:1])
             c["tres_primeiras"] += any(i >= IOU_CLIQUE for i in ious[:3])
@@ -341,13 +350,13 @@ def medir_clique(pares):
             "candidatas_por_imagem": c["candidatas"] / n if n else 0.0}
 
 
-def classe_por_objeto(deteccoes, verdade, limiar):
+def classe_por_objeto(deteccoes, verdade, limiar, proposta=None):
     """
     {índice da caixa verdadeira: classe prevista} pelas caixas a partir do
     limiar, com o casamento sem classe; "outra" se a classe está fora de
     classes.yaml. Objetos sem caixa ficam de fora.
     """
-    dets = [d for d in deteccoes if d[1] >= limiar]
+    dets = visiveis(deteccoes, proposta or {}, limiar)
     return {vi: "outra" if dets[di][0] is None else dets[di][0]
             for di, vi in casar_sem_classe(dets, verdade)}
 
@@ -371,8 +380,8 @@ def medir_erro_conjunto(pares_a, pares_b, materiais, limiar_a=None, limiar_b=Non
         imagens += 1
         la = formato.limiares(proposta_a)[0] if limiar_a is None else limiar_a
         lb = formato.limiares(proposta_b)[0] if limiar_b is None else limiar_b
-        pa = classe_por_objeto(deteccoes_a, verdade, la)
-        pb = classe_por_objeto(deteccoes_b, verdade, lb)
+        pa = classe_por_objeto(deteccoes_a, verdade, la, proposta_a)
+        pb = classe_por_objeto(deteccoes_b, verdade, lb, proposta_b)
         objetos += [(verdade[vi][0], pa[vi], pb[vi]) for vi in pa.keys() & pb.keys()]
 
     def material(c):
@@ -458,7 +467,7 @@ def medir_voto(pares_por_anotador, limiares, materiais, limiar_iou=IOU_ACERTO):
         for p, limiar in zip(por_nome, limiares):
             proposta, dets = p[nome]
             l = formato.limiares(proposta)[0] if limiar is None else limiar
-            listas.append([d for d in dets if d[1] >= l])
+            listas.append(visiveis(dets, proposta, l))
         c["imagens"] += 1
         c["objetos"] += len(verdade)
         # Por caixa: o que o voto aprovaria se aprovasse caixas, não imagens

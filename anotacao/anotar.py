@@ -48,10 +48,14 @@ CONFIANCA_CLASSE_PADRAO = 0.35  # viés de automação (2026-11-11)
 IOU_PADRAO = 0.5
 AREA_MAXIMA_PADRAO = 0.5      # o Grounding DINO costuma propor a esteira inteira
 CONTENCAO_PADRAO = 0.9        # caixa contida numa maior e mais confiante sai (2026-11-11)
-# Caixas guardadas por imagem, as mais confiantes, depois da região de
-# interesse; 0 = todas. As capturas da esteira têm um objeto por imagem
-# (2026-11-25: o Grounding DINO propunha ~25 por imagem, ~8 visíveis)
+# Caixas visíveis por imagem, as mais confiantes acima do limiar de leitura,
+# depois da região de interesse; 0 = sem teto. As capturas da esteira têm um
+# objeto por imagem (2026-11-25: o Grounding DINO propunha ~25 por imagem, ~8
+# visíveis). Desde 2026-12-03 as demais não se perdem: até MAX_CANDIDATAS
+# delas ficam como candidatas da caixa por clique (antes, o teto valia para
+# tudo, e a caixa boa que não era a mais confiante sumia)
 MAX_CAIXAS_PADRAO = 1
+MAX_CANDIDATAS_PADRAO = 10
 MATERIAIS = {"plastic", "metal", "glass", "paper", "other"}
 TAG_ORIENTACAO_EXIF = 0x0112
 
@@ -709,9 +713,14 @@ def criar_parser():
                           help="remove a caixa contida nessa fração numa maior e mais "
                                f"confiante; acima de 1 desliga (padrão: {CONTENCAO_PADRAO})")
     deteccao.add_argument("--max-caixas", type=int, default=MAX_CAIXAS_PADRAO,
-                          help="guarda só as N caixas mais confiantes de cada imagem, depois "
-                               "da região de interesse do lote; 0 guarda todas (fotos com "
-                               f"vários objetos, como a validação) (padrão: {MAX_CAIXAS_PADRAO})")
+                          help="caixas visíveis por imagem (as que a página mostra e o voto "
+                               "usa): as N mais confiantes acima de --confianca, depois da "
+                               "região de interesse; 0 sem teto (fotos com vários objetos, "
+                               f"como a validação) (padrão: {MAX_CAIXAS_PADRAO})")
+    deteccao.add_argument("--max-candidatas", type=int, default=MAX_CANDIDATAS_PADRAO,
+                          help="com --max-caixas, quantas caixas além das visíveis ficam "
+                               "guardadas como candidatas da caixa por clique, as mais "
+                               f"confiantes (padrão: {MAX_CANDIDATAS_PADRAO})")
     for anotador in ANOTADORES.values():
         anotador.opcoes(parser)
     return parser
@@ -729,6 +738,8 @@ def ler_argumentos(argv=None):
         parser.error("os limiares têm de valer 0 <= --piso <= --confianca <= 1")
     if args.max_caixas < 0:
         parser.error("--max-caixas não pode ser negativo")
+    if args.max_candidatas < 0:
+        parser.error("--max-candidatas não pode ser negativo")
     if args.nome is not None and not re.fullmatch(r"[a-z0-9][a-z0-9._-]*", args.nome):
         parser.error("--nome só com minúsculas, dígitos, '.', '_' e '-'")
     args.pasta = args.nome or args.anotador
@@ -761,7 +772,8 @@ def main(argv=None):
         # Os limiares de leitura vão na execução; um anotador que não os define
         # recebe os da linha de comando
         parametros = {"confianca": args.confianca, "confianca_classe": args.confianca_classe,
-                      **anotador.parametros, "max_caixas": args.max_caixas}
+                      **anotador.parametros, "max_caixas": args.max_caixas,
+                      "max_candidatas": args.max_candidatas}
         formato.copia_seguranca(args.saida)
         execucao = formato.nova_execucao(args.saida, args.pasta, anotador.nome, anotador.versao,
                                          parametros, formato.hash_classes(classes))
@@ -772,20 +784,25 @@ def main(argv=None):
         # Região de interesse do lote: fora dela (pelo centro da caixa), é fundo fixo
         regiao = lotes.get(linhas[nome].get("lote"), {}).get("regiao")
         deteccoes = [d for d in deteccoes if formato.dentro_da_regiao(d[2], regiao)]
+        # Da mais confiante para a menos: as max_caixas primeiras acima do
+        # limiar são as visíveis (saida.indices_visiveis), e o resto, até
+        # max_candidatas, fica para o clique
+        deteccoes = sorted(deteccoes, key=lambda d: -d[1])
         if args.max_caixas:
-            deteccoes = sorted(deteccoes, key=lambda d: -d[1])[:args.max_caixas]
+            deteccoes = deteccoes[:args.max_caixas + args.max_candidatas]
+        visiveis = [d for d in deteccoes if d[1] >= parametros["confianca"]][
+            :args.max_caixas or None]
 
         formato.gravar_proposta(args.saida, execucao, nome,
                                 [(classes[c]["nome"], conf, caixa) for c, conf, caixa in deteccoes])
         if args.previa:
-            desenhar_previa(imagem, deteccoes, classes,
+            desenhar_previa(imagem, visiveis, classes,
                             args.saida / "previa" / args.pasta / f"{Path(nome).stem}.jpg",
                             parametros["confianca"], parametros["confianca_classe"])
 
-        visiveis = [(c, conf) for c, conf, _ in deteccoes if conf >= parametros["confianca"]]
         resumo = ", ".join(
             f"{classes[c]['nome'] if conf >= parametros['confianca_classe'] else 'sem classe'} "
-            f"{conf:.2f}" for c, conf in visiveis)
+            f"{conf:.2f}" for c, conf, _ in visiveis)
         print(f"{nome}: {len(visiveis)} objeto(s){': ' + resumo if resumo else ''} "
               f"(+{len(deteccoes) - len(visiveis)} candidata(s))")
 

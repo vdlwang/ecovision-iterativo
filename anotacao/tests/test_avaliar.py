@@ -238,3 +238,16 @@ def test_medir_voto_corretas_por_inteiro():
     assert r["objetos_com_consenso"] == 4
     # com o limiar de a em 0,05, baixa.jpg passa
     assert avaliar.medir_voto([a, b], [0.05, None], ["metal", "metal"])["aprovadas"] == 3
+
+
+def test_visiveis_respeita_max_caixas():
+    caixa = [(0.1, 0.1, 0.3, 0.3), (0.5, 0.5, 0.7, 0.7)]
+    verdade = [(0, caixa[0]), (0, caixa[1])]
+    deteccoes = [(0, 0.9, caixa[0]), (0, 0.8, caixa[1])]
+    com_teto = ("i.jpg", {"parametros": {"confianca": 0.2, "max_caixas": 1}}, deteccoes, verdade)
+    sem_teto = ("i.jpg", {"parametros": {"confianca": 0.2}}, deteccoes, verdade)
+    assert avaliar.medir_cobertura([com_teto], [0.2], ["metal"])[0.2]["cobertura"] == 0.5
+    assert avaliar.medir_cobertura([sem_teto], [0.2], ["metal"])[0.2]["cobertura"] == 1.0
+    # a de 0,8 vira candidata do clique no objeto que a visível não cobre
+    clique = avaliar.medir_clique([com_teto])
+    assert (clique["sem_caixa"], clique["primeira"]) == (1, 1)

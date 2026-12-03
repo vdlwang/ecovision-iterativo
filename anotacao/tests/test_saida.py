@@ -279,3 +279,40 @@ def test_gravar_atomico_usa_o_modo_de_um_open_comum(tmp_path):
     assert stat.S_IMODE(os.stat(tmp_path / "a.txt").st_mode) == \
         stat.S_IMODE(os.stat(tmp_path / "b.txt").st_mode)
     assert not [p for p in tmp_path.iterdir() if p.name.startswith(".")]  # sem temporários
+
+
+def test_indices_visiveis_teto_e_limiar():
+    caixa = (0.1, 0.1, 0.5, 0.5)
+    proposta = {"parametros": {"confianca": 0.2, "max_caixas": 1},
+                "caixas": [("Lata", 0.5, caixa), ("Lata", 0.9, caixa), ("Lata", 0.1, caixa)]}
+    assert formato.indices_visiveis(proposta) == {1}             # a mais confiante
+    assert formato.indices_visiveis(proposta, 0.6) == {1}
+    assert formato.indices_visiveis(proposta, 0.95) == set()
+    proposta["parametros"]["max_caixas"] = 0                     # sem teto
+    assert formato.indices_visiveis(proposta) == {0, 1}
+    del proposta["parametros"]["max_caixas"]                      # propostas sem o campo
+    assert formato.indices_visiveis(proposta, 0.05) == {0, 1, 2}
+
+
+def test_alem_do_teto_vira_candidata_no_voto_e_na_revisao(tmp_path):
+    """A caixa acima do limiar que passa do max_caixas não vota e vai ao clique."""
+    criar(tmp_path)
+    lata, outra = (0.1, 0.1, 0.4, 0.4), (0.6, 0.6, 0.9, 0.9)
+    parametros = {"confianca": 0.2, "confianca_classe": 0.35, "max_caixas": 1}
+    votar_imagens(tmp_path, ["a.jpg"], [("Lata", 0.9, lata), ("Garrafa", 0.8, outra)],
+                  parametros=parametros)
+    voto = formato.ler_voto(tmp_path, "a.jpg")
+    assert voto["resultado"] == "aprovada"          # só a lata, visível nos dois
+    assert [tuple(c["caixa"]) for c in voto["caixas"]] == [lata]
+    base = formato.voto_para_revisao(tmp_path, "a.jpg", formato.nomes_classes(tmp_path))
+    assert {(c["anotador"], c["indice"], c["origem"]) for c in base["candidatas"]} >= {
+        ("v1", 1, "candidata")}
+    # a revisão aceita a outra como candidata, e não como caixa visível
+    caixa = {"id": 0, "caixa": list(outra), "anotador": "v1", "indice": 1}
+    with pytest.raises(formato.RevisaoInvalida, match="não é visível"):
+        formato.revisar(tmp_path, "a.jpg", pedido(tmp_path, "a.jpg", caixas=[
+            dict(caixa, origem="proposta")]), "t")
+    formato.revisar(tmp_path, "a.jpg", pedido(tmp_path, "a.jpg", caixas=[
+        dict(caixa, origem="candidata")]), "t")
+    [registro] = formato.ler_registros(tmp_path)[:1]
+    assert registro["voto"]["propostas"][0]["visiveis"] == [0]

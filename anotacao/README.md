@@ -75,7 +75,8 @@ Opções de detecção, comuns a todo detector. A proposta guarda **todas** as c
 | `--confianca-classe` | `0.35` | Abaixo dessa, a página mostra a caixa **sem classe**: o revisor tem de dar a classe ou remover a caixa. A classe do anotador fica gravada, só não chega à página. `0` desliga |
 | `--iou` | `0.5` | Caixas que se sobrepõem mais que isso viram uma só, qualquer que seja a classe |
 | `--area-maxima` | `0.5` | Descarta caixas maiores que essa fração da imagem (o modelo costuma propor uma caixa para a esteira inteira) |
-| `--max-caixas` | `1` | Guarda só as N caixas mais confiantes de cada imagem, depois da região de interesse do lote; `0` guarda todas. O padrão é 1 porque as capturas da esteira têm um objeto por imagem: no lote de 2026-11-25, o Grounding DINO propunha ~25 caixas por imagem (~8 visíveis), a maioria na estrutura fixa (a placa de madeira, os parafusos e o trilho) ou na lona. Para fotos com vários objetos, como a validação, use `0` |
+| `--max-caixas` | `1` | Caixas **visíveis** por imagem (as que a página mostra e o voto usa): as N mais confiantes acima de `--confianca`, depois da região de interesse do lote; `0` sem teto. As demais não se perdem: até `--max-candidatas` delas ficam como candidatas da caixa por clique, mesmo acima do limiar (antes de 2026-12-03 o teto valia para tudo, e a caixa certa que não era a mais confiante sumia, como uma lata em que venceu uma peça fora da lona). O padrão é 1 porque as capturas da esteira têm um objeto por imagem: no lote de 2026-11-25, o Grounding DINO propunha ~25 caixas por imagem (~8 visíveis), a maioria na estrutura fixa (a placa de madeira, os parafusos e o trilho) ou na lona. Para fotos com vários objetos, como a validação, use `0` |
+| `--max-candidatas` | `10` | Com `--max-caixas`, quantas caixas além das visíveis ficam gravadas como candidatas do clique, as mais confiantes; `0` grava só as visíveis |
 | `--contencao` | `0.9` | Remove a caixa que tem ao menos essa fração dentro de outra maior e mais confiante (partes do objeto, como o topo da lata proposto como tampa, e duplicatas menores, que o NMS não pega). A caixa grande que envolve uma menor mais confiante fica: em geral é o objeto inteiro. Acima de `1` desliga |
 
 Opções de um anotador só:
@@ -129,7 +130,7 @@ O `anotadores.yaml` lista os anotadores (`nome`, `tipo` e `opcoes`, as opções 
 | `--classes` | `anotacao/classes.yaml` | Lista de classes |
 | `--dispositivo` | `cuda` se houver | Para todos os anotadores |
 | `--previa` | — | Grava também `previa/<anotador>/<nome>.jpg` |
-| `--max-caixas` | `1` | Caixas guardadas por imagem por cada anotador (vale sobre o `max-caixas` das opções do `anotadores.yaml`); `0` guarda todas |
+| `--max-caixas` | `1` | Caixas visíveis por imagem por cada anotador (vale sobre o `max-caixas` das opções do `anotadores.yaml`); `0` sem teto. As demais ficam como candidatas (`max-candidatas` nas opções) |
 | `--lote`, `--conjunto`, `--regiao`, `--lado-maximo`, `--link`, `--janela` | — | Como no `importar.py`; só com entradas |
 
 ## Google Colab
