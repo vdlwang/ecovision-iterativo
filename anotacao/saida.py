@@ -1285,7 +1285,8 @@ def ler_registros(saida):
                     "resultado": voto["resultado"], "motivo": voto["motivo"],
                     "auditoria": bool(voto["auditoria"]),
                     "caixas": [(nomes.get(c["classe_id"]), c["caixa"]) for c in caixas],
-                    "propostas": [{"anotador": p["anotador"], "limiar": l, "caixas": p["caixas"],
+                    "propostas": [{"anotador": p["anotador"], "versao": p["versao"], "limiar": l,
+                                   "caixas": p["caixas"],
                                    "visiveis": sorted(indices_visiveis(p, l))}
                                   for p, l in propostas]}
             revisao = _revisao_valida(con, imagem)

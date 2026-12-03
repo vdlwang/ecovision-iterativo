@@ -16,7 +16,8 @@ saída: nada roda modelo nem muda o banco.
    auditoria, aprovada (revista pelo filtro) e teste.
 4. Tempo ativo de revisão: por imagem (mediana e média) e por objeto (soma
    dos tempos sobre a soma das caixas salvas), por grupo.
-5. Anotadores frente à revisão: precisão e recall de cada anotador, das
+5. Anotadores frente à revisão: precisão e recall de cada anotador, uma
+   linha por versão do modelo (o yolo muda a cada treino), das
    caixas visíveis da proposta que o voto usou contra as caixas salvas pelo
    revisor (casamento guloso, IoU >= --iou), sem e com a classe, separados
    em treino e teste. No treino, a revisão parte das caixas do voto e herda
@@ -189,10 +190,27 @@ def casar(previstas, verdade, limiar_iou, mesma_classe):
     return len(usadas_p)
 
 
+def rotulo_anotador(anotador, versao):
+    """
+    "anotador (versão curta)": as métricas separam cada modelo que o anotador
+    usou (o yolo muda a cada treino). Um peso em .../<treino>/weights/x.pt vira
+    o nome do treino; outro caminho ou id, o último trecho. Sem versão, só o nome.
+    """
+    if not versao:
+        return anotador
+    caminho = Path(str(versao))
+    curta = (caminho.parent.parent.name if caminho.parent.name == "weights"
+             and caminho.parent.parent.name else caminho.name)
+    return f"{anotador} ({curta or versao})"
+
+
 def medir_anotadores(registros, limiar_iou=IOU_PADRAO):
     """
-    {conjunto: {anotador: {imagens, previstas, objetos, localizacao: {acertos,
-    precisao, recall}, classe: {...}}}}, sobre as imagens salvas na revisão.
+    {conjunto: {anotador (versão): {imagens, previstas, objetos, localizacao:
+    {acertos, precisao, recall}, classe: {...}}}}, sobre as imagens salvas na
+    revisão. Cada versão do modelo de um anotador (execucoes.versao) é uma
+    linha: as propostas de cada imagem são do modelo que rodou quando ela foi
+    anotada, e trocar o modelo só muda as imagens anotadas depois.
     """
     contas = {}
     for r in registros:
@@ -206,7 +224,7 @@ def medir_anotadores(registros, limiar_iou=IOU_PADRAO):
                          if k in proposta.get("visiveis", ())
                          or ("visiveis" not in proposta and conf >= proposta["limiar"])]
             m = contas.setdefault(r["conjunto"], {}).setdefault(
-                proposta["anotador"], {"imagens": 0, "previstas": 0, "objetos": 0,
+                rotulo_anotador(proposta["anotador"], proposta.get("versao")), {"imagens": 0, "previstas": 0, "objetos": 0,
                                        "localizacao": 0, "classe": 0})
             m["imagens"] += 1
             m["previstas"] += len(previstas)

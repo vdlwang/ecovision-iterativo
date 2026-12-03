@@ -116,6 +116,19 @@ def test_anotadores_precisao_e_recall_sem_e_com_classe():
     assert b["localizacao"] == {"acertos": 1, "precisao": 1.0, "recall": 0.5}
 
 
+def test_anotadores_separados_por_versao():
+    verdade = [aceita("Lata", A)]
+    registros = [registro("x", caixas=verdade, propostas=[("yolo", [("Lata", 0.9, A)])]),
+                 registro("y", caixas=verdade, propostas=[("yolo", [])])]
+    registros[0]["voto"]["propostas"][0]["versao"] = "yolo_models/taco/best.pt"
+    registros[1]["voto"]["propostas"][0]["versao"] = "./anotacoes/treinos/t1/weights/best.pt"
+    m = metricas.medir_anotadores(registros)["treino"]
+    assert m["yolo (best.pt)"]["localizacao"]["recall"] == 1.0
+    assert m["yolo (t1)"]["localizacao"]["recall"] == 0.0
+    assert metricas.rotulo_anotador("owlv2", "google/owlv2-base") == "owlv2 (owlv2-base)"
+    assert metricas.rotulo_anotador("a", None) == "a"
+
+
 def test_casar_e_guloso_e_um_para_um():
     previstas = [("Lata", A), ("Lata", A)]
     assert metricas.casar(previstas, [("Lata", A)], 0.5, True) == 1
