@@ -387,6 +387,15 @@ Antes de treinar, refaz do banco `labels/`, as listas e o `data.yaml` (como o `a
 
 O resto é o padrão do Ultralytics (otimizador, aumento de dados...). O resultado fica em `<saida>/treinos/<nome>/`: `weights/best.pt` (melhor na validação) e `last.pt`, os gráficos e o `args.yaml` do Ultralytics, e `treino.json`, com o peso de partida (e se é um oficial baixado) e o SHA-256 dele, os parâmetros, as versões do Ultralytics, do PyTorch e do Python, quantas imagens havia em cada lista e o início e o fim (RNF07). As métricas da validação são as da base de teste, que também escolheu o `best.pt`: leia-as como otimistas (decisão 19 do `OBJETIVO.md`), e compare modelos numa base externa (T13).
 
+**Matriz de confusão por material.** Ao fim do treino, o `treinar.py` roda o `matriz_materiais.py` (`--sem-matriz` pula): o `best.pt` novo e o peso de partida (o do `treino.json`) nas imagens de `teste.txt`, como o backend os usaria, na confiança do `backend/config.json` e com o mapeamento de classe para material do backend (`backend/deteccao.py`), que é o que decide o servo. Cada caixa prevista casa com um objeto anotado por IoU ≥ 0,45 (a maior primeiro, uma para uma, sem olhar a classe); a linha "(sem objeto)" conta as caixas sem objeto (ou uma a mais no mesmo objeto), e a coluna "(nenhuma)", os objetos não detectados. Grava `matriz_confusao_materiais.png`, os dois modelos lado a lado, e os números em `matriz_materiais.json`. Para um treino já feito, ou para comparar com outro peso:
+
+```bash
+python anotacao/matriz_materiais.py anotacao/anotacoes/treinos/best-20261203-190003
+python anotacao/matriz_materiais.py <treino> --comparar yolo_models/taco/best.pt --confianca 0.35
+```
+
+A base é o `teste.txt` atual (refeito do banco), não o do momento do treino, para dois treinos se compararem no mesmo teste; o `best.pt` novo escolheu a época olhando esse teste, então ele sai favorecido.
+
 ## Próximos passos
 
 O plano do framework de anotação e da página de revisão (escopo atual) está em [`PLANO-REVISAO.md`](PLANO-REVISAO.md); o sistema completo, com voto entre anotadores e bases de treino e teste, em [`OBJETIVO.md`](../OBJETIVO.md).

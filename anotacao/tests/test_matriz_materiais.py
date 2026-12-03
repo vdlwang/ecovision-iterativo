@@ -1,0 +1,89 @@
+"""Testes da matriz de confusão por material (matriz_materiais.py), sem rodar modelo."""
+
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import matriz_materiais as mm  # noqa: E402
+
+P, M, V, PA, O = "plastic", "metal", "glass", "paper", "other"
+
+
+def test_material_como_o_backend():
+    assert mm.material("Drink can") == M
+    assert mm.material("Clear plastic bottle") == P
+    assert mm.material("Shoe") == O
+    assert mm.material("Background") is None
+
+
+def test_casar_um_para_um_pelo_maior_iou():
+    lata = (0.1, 0.1, 0.4, 0.4)
+    garrafa = (0.6, 0.6, 0.9, 0.9)
+    reais = [(M, lata), (P, garrafa), (PA, (0.0, 0.8, 0.1, 0.9))]
+    previstas = [(P, (0.14, 0.1, 0.4, 0.4)),     # na lata, material errado
+                 (M, (0.1, 0.11, 0.4, 0.4)),     # outra na lata: IoU maior, casa ela
+                 (P, garrafa),
+                 (V, (0.45, 0.0, 0.55, 0.1))]    # onde não há objeto
+    pares = mm.casar(reais, previstas)
+    assert sorted(pares) == sorted([(M, M), (P, P), (PA, mm.NENHUMA),
+                                    (mm.SEM_OBJETO, P), (mm.SEM_OBJETO, V)])
+    assert mm.casar([], []) == []
+
+
+def test_eixos_e_resumo():
+    contagem = mm.contar([(M, M), (P, M), (P, M), (PA, mm.NENHUMA), (mm.SEM_OBJETO, P)])
+    assert contagem[(P, M)] == 2
+    linhas, colunas = mm.eixos(contagem)
+    assert linhas == [P, M, V, PA, mm.SEM_OBJETO] and colunas[-1] == mm.NENHUMA
+    assert O in mm.eixos(contagem, {(O, P): 1})[0]
+    assert mm.resumo(contagem) == {"objetos": 4, "certos": 1}
+
+
+def test_ler_rotulos(tmp_path):
+    rotulo = tmp_path / "a.txt"
+    rotulo.write_text("1 0.5 0.5 0.2 0.4\n\n2 0.1 0.1 0.1 0.1\n")
+    nomes = {0: "Clear plastic bottle", 1: "Drink can", 2: "Background"}
+    [(material, caixa)] = mm.ler_rotulos(rotulo, nomes)
+    assert material == M and caixa == pytest.approx((0.4, 0.3, 0.6, 0.7))
+    assert mm.ler_rotulos(tmp_path / "nao.txt", nomes) == []
+
+
+def test_confianca_backend(tmp_path):
+    config = tmp_path / "config.json"
+    assert mm.confianca_backend(config) == mm.CONFIANCA_PADRAO
+    config.write_text(json.dumps({"confidence": 0.3}))
+    assert mm.confianca_backend(config) == 0.3
+
+
+def test_gerar_com_previsao_falsa(tmp_path, monkeypatch):
+    pytest.importorskip("matplotlib")
+    import saida as formato
+    from PIL import Image
+    saida = tmp_path / "anotacoes"
+    (saida / "images").mkdir(parents=True)
+    Image.new("RGB", (40, 20)).save(saida / "images" / "t.jpg")
+    formato.preparar(saida, ["Drink can", "Clear plastic bottle"])
+    treino = saida / "treinos" / "novo"
+    (treino / "weights").mkdir(parents=True)
+    (treino / "weights" / "best.pt").write_bytes(b"x")
+    partida = tmp_path / "partida.pt"
+    partida.write_bytes(b"x")
+    (treino / "treino.json").write_text(json.dumps({"modelo": str(partida)}))
+    lata = (0.1, 0.1, 0.4, 0.4)
+    # o teste.txt e os rótulos viriam do banco; aqui, à mão, depois do exportar
+    monkeypatch.setattr(formato, "exportar", lambda s: None)
+    (saida / "teste.txt").write_text("./images/t.jpg\n")
+    (saida / "labels").mkdir(exist_ok=True)
+    (saida / "labels" / "t.txt").write_text("0 0.25 0.25 0.3 0.3\n")
+    previsoes = {str(partida): [], str(treino / "weights" / "best.pt"): [(M, lata)]}
+    monkeypatch.setattr(mm, "prever", lambda peso, imagens, *a, **k:
+                        {i: previsoes[str(peso)] for i in imagens})
+    registro = mm.gerar(treino, saida, confianca=0.3)
+    assert [(m["certos"], m["objetos"]) for m in registro["modelos"]] == [(0, 1), (1, 1)]
+    assert (treino / "matriz_confusao_materiais.png").exists()
+    assert json.loads((treino / "matriz_materiais.json").read_text())["confianca"] == 0.3
+    with pytest.raises(ValueError, match="best.pt"):
+        mm.gerar(saida / "treinos" / "outro", saida)

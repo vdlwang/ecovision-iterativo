@@ -14,7 +14,9 @@ treino não roda, de propósito (decisão do saida.py).
 O treino é o padrão do Ultralytics, com os poucos parâmetros abaixo. Os
 resultados vão para <saida>/treinos/<nome>/ (weights/best.pt, gráficos e
 args.yaml), mais treino.json com o peso de partida (e o SHA-256 dele), as
-versões e quantas imagens havia em cada lista (RNF07).
+versões e quantas imagens havia em cada lista (RNF07). Ao fim, gera a matriz
+de confusão por material no teste (matriz_materiais.py), do novo e do peso
+de partida.
 
 Uso:
     python anotacao/treinar.py yolo_models/taco/best.pt anotacoes
@@ -123,6 +125,9 @@ def ler_argumentos(argv=None):
                         help="pasta em <saida>/treinos/ (padrão: <modelo>-<data e hora>, "
                         "com coco- antes num peso oficial)")
     parser.add_argument("--semente", type=int, default=0, help="semente (padrão: 0)")
+    parser.add_argument("--sem-matriz", action="store_true",
+                        help="não gera a matriz de confusão por material ao fim "
+                             "(matriz_materiais.py)")
     args = parser.parse_args(argv)
     if not Path(args.modelo).is_file() and not nome_oficial(args.modelo):
         parser.error(f"{args.modelo} não existe, nem é o nome de um peso oficial da Ultralytics")
@@ -177,6 +182,9 @@ def main(argv=None):
     (destino / "treino.json").write_text(json.dumps(registro, indent=2, ensure_ascii=False) + "\n",
                                          encoding="utf-8")
     print(f"Pesos: {destino / 'weights' / 'best.pt'}")
+    if not args.sem_matriz:
+        import matriz_materiais
+        matriz_materiais.gerar(destino, args.saida, dispositivo=args.dispositivo)
 
 
 if __name__ == "__main__":
