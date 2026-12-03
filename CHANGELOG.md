@@ -86,6 +86,7 @@ O que mudou em relação à versão final do TCC, marcada pela tag `tese-final` 
 - **Reabrir uma revisão** (`revisar.py`, `34fac3a`): o botão Reabrir volta a pendente uma imagem salva ou descartada por engano; a revisão anterior fica no banco e deixa de valer, e o rótulo volta ao do voto.
 - **Busca com todas as classes** (`revisar.py`, `34fac3a`): a busca de classe não para mais em 9 opções, e, com o campo vazio, lista todas as classes (sugestões, depois as usadas e as do anotador, depois as demais), para percorrer com as setas e `PgUp`/`PgDn`.
 - **Janela Δ na importação** (T4, `40e76d5`): o `anotacao/importar.py` lê o horário de captura (EXIF, senão o nome das fotos de celular) e põe no mesmo conjunto (treino ou teste) as imagens a menos de `--janela` segundos uma da outra, contando as já importadas; avisa se um grupo já estava nos dois conjuntos. O banco da anotação passa ao esquema v7 (`imagens.capturada_em`); saídas v6 são recusadas e têm de ser reimportadas (detalhes no `anotacao/README.md`).
+- **Vidro em uma classe no anotador** (`anotacao/classes.yaml`, decisão 8 revista): os anotadores procuram só `Glass jar`; `Glass bottle` e `Glass cup` saíram de `classes` (seguem em `nomes`, com os mesmos ids, e na busca da revisão). As três classes de vidro vinham das fotos de `legado/`; na esteira o vidro é raro (1 das 57 caixas revisadas do lote 1). Imagens já anotadas mantêm as propostas com a lista antiga (`--sobrescrever` para refazê-las).
 
 ## Ainda como na tese
 

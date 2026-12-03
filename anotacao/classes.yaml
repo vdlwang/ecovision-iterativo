@@ -7,8 +7,9 @@
 #   sirvam direto ao fine-tuning dele. Não reordene; só acrescente no fim.
 #
 # classes: o que o anotador automático procura, um subconjunto de nomes. A
-#   ordem aqui não muda os ids. Lista inicial: as seis classes TACO que
-#   aparecem nas fotos da equipe, mais o vidro em três (decisão 8).
+#   ordem aqui não muda os ids. As seis classes TACO que aparecem nas fotos
+#   da equipe, com o vidro só em Glass jar (decisão 8, revista em 2026-12-02:
+#   Glass bottle e Glass cup saíram da busca, mas continuam em nomes).
 #
 #   nome:     nome da classe, um dos de nomes
 #   prompt:   descrição em inglês enviada ao anotador de vocabulário aberto,
@@ -95,21 +96,16 @@ classes:
   - nome: Drink can
     prompt: [aluminium drink can, soda can]
     material: metal
-  - nome: Glass bottle
-    prompt: glass bottle
-    material: glass
   - nome: Corrugated carton
     prompt: [cardboard box, paperboard box]
     material: paper
   - nome: Normal paper
     prompt: [sheet of paper, crumpled paper]
     material: paper
-  # Decisão 8 do OBJETIVO.md (2026-11-09): vidro em três classes. O prompt
-  # descreve o objeto das fotos, não o nome TACO: no teste de 2026-10-27,
-  # "drinking glass" foi o termo que mais reconheceu esses copos.
+  # Decisão 8 do OBJETIVO.md: o vidro era três classes (2026-11-09, pelas
+  # fotos de legado/); desde 2026-12-02 é só Glass jar, porque a esteira
+  # quase não recebe vidro (1 caixa de vidro nas 57 revisadas do lote 1).
+  # O prompt descreve o objeto das fotos, não o nome TACO.
   - nome: Glass jar
     prompt: [glass jar, glass food jar, jar with a lid]
-    material: glass
-  - nome: Glass cup
-    prompt: [drinking glass, wine glass, glass bowl]
     material: glass
