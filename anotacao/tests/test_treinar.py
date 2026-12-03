@@ -65,3 +65,38 @@ def test_resolver_modelo(tmp_path, monkeypatch):
     assert treinar.resolver_modelo("yolov8s.pt", coco) == (coco / "yolov8s.pt", True)
     with pytest.raises(ValueError, match="nem é o nome"):
         treinar.resolver_modelo("yolo_nas_s.pt", coco)
+
+
+def test_fotografar_base(tmp_path):
+    import json
+    import zipfile
+    saida = tmp_path / "saida"
+    (saida / "images").mkdir(parents=True)
+    (saida / "labels").mkdir()
+    for nome in ("a.jpg", "b.jpg", "t.jpg"):
+        (saida / "images" / nome).write_bytes(nome.encode())
+    (saida / "treino.txt").write_text("./images/a.jpg\n./images/b.jpg\n")
+    (saida / "teste.txt").write_text("./images/t.jpg\n")
+    (saida / "labels" / "a.txt").write_text("0 0.5 0.5 0.2 0.2\n")
+    (saida / "labels" / "t.txt").write_text("")          # revisada sem objeto
+    destino = tmp_path / "treino"
+    destino.mkdir()
+    resumo = treinar.fotografar_base(destino, saida)
+    assert resumo["treino"] == 2 and resumo["teste"] == 1
+    assert (destino / "treino.txt").read_text() == "./images/a.jpg\n./images/b.jpg\n"
+    with zipfile.ZipFile(destino / "rotulos.zip") as zip_:
+        assert sorted(zip_.namelist()) == ["labels/a.txt", "labels/t.txt"]
+        assert zip_.read("labels/a.txt") == b"0 0.5 0.5 0.2 0.2\n"
+    base = json.loads((destino / "base.json").read_text())
+    a, b = base["imagens"]["treino"]
+    assert a["sha256"] == treinar.sha256(saida / "images" / "a.jpg") and "rotulo_sha256" in a
+    assert "rotulo_sha256" not in b
+    # a base fica como estava, mesmo se a saída mudar depois
+    (saida / "labels" / "a.txt").write_text("1 0.5 0.5 0.2 0.2\n")
+    with zipfile.ZipFile(destino / "rotulos.zip") as zip_:
+        assert zip_.read("labels/a.txt") == b"0 0.5 0.5 0.2 0.2\n"
+    # o mesmo conteúdo dá o mesmo zip (datas fixas)
+    outro = tmp_path / "outro"
+    outro.mkdir()
+    (saida / "labels" / "a.txt").write_text("0 0.5 0.5 0.2 0.2\n")
+    assert treinar.fotografar_base(outro, saida)["rotulos_zip_sha256"] == resumo["rotulos_zip_sha256"]

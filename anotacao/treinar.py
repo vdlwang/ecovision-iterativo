@@ -17,6 +17,9 @@ args.yaml), mais treino.json com o peso de partida (e o SHA-256 dele), as
 versões e quantas imagens havia em cada lista (RNF07). Ao fim, gera a matriz
 de confusão por material no teste (matriz_materiais.py), do novo e do peso
 de partida.
+Guarda também a base usada, porque a saída é refeita do banco a cada
+exportação: treino.txt e teste.txt, os rótulos em rotulos.zip e o SHA-256
+de cada imagem e de cada rótulo em base.json.
 
 Uso:
     python anotacao/treinar.py yolo_models/taco/best.pt anotacoes
@@ -100,6 +103,62 @@ def diferencas_classes(nomes_modelo, nomes_dados):
             "na base): os ids da base valem, e o que o modelo sabia dessas classes se perde")
 
 
+LISTAS_BASE = ("treino", "teste")
+
+
+def ler_lista(arquivo):
+    """Nomes das imagens de uma lista do data.yaml (./images/<nome> por linha)."""
+    if not Path(arquivo).exists():
+        return []
+    return [Path(linha.strip()).name for linha in
+            Path(arquivo).read_text(encoding="utf-8").splitlines() if linha.strip()]
+
+
+def gravar_base(destino, saida, listas, extra=None):
+    """
+    Grava em destino/ a base de um treino, para ele se explicar sozinho
+    depois (a saída é refeita do banco a cada exportação): treino.txt e
+    teste.txt como o Ultralytics os leu, os rótulos em rotulos.zip
+    (labels/<stem>.txt) e base.json com o SHA-256 de cada imagem e de cada
+    rótulo. listas: {conjunto: [(nome da imagem, texto do rótulo ou None)]}.
+    Devolve o resumo {conjunto: n, rotulos_sha256} que vai para o treino.json.
+    """
+    import zipfile
+    destino, saida = Path(destino), Path(saida)
+    registro = {"imagens": {}, **(extra or {})}
+    with zipfile.ZipFile(destino / "rotulos.zip", "w", zipfile.ZIP_DEFLATED) as zip_:
+        for conjunto, itens in listas.items():
+            (destino / f"{conjunto}.txt").write_text(
+                "".join(f"./images/{nome}\n" for nome, _ in itens), encoding="utf-8")
+            registro["imagens"][conjunto] = []
+            for nome, rotulo in itens:
+                imagem = saida / "images" / nome
+                item = {"imagem": nome,
+                        "sha256": sha256(imagem) if imagem.is_file() else None}
+                if rotulo is not None:
+                    info = zipfile.ZipInfo(f"labels/{Path(nome).stem}.txt", (2026, 1, 1, 0, 0, 0))
+                    zip_.writestr(info, rotulo)
+                    item["rotulo_sha256"] = hashlib.sha256(rotulo.encode("utf-8")).hexdigest()
+                registro["imagens"][conjunto].append(item)
+    (destino / "base.json").write_text(json.dumps(registro, indent=2, ensure_ascii=False) + "\n",
+                                       encoding="utf-8")
+    return {**{c: len(i) for c, i in listas.items()},
+            "rotulos_zip_sha256": sha256(destino / "rotulos.zip")}
+
+
+def fotografar_base(destino, saida):
+    """gravar_base com as listas e os rótulos exportados agora em saida/."""
+    saida = Path(saida)
+    listas = {}
+    for conjunto in LISTAS_BASE:
+        itens = []
+        for nome in ler_lista(saida / f"{conjunto}.txt"):
+            rotulo = saida / "labels" / f"{Path(nome).stem}.txt"
+            itens.append((nome, rotulo.read_text(encoding="utf-8") if rotulo.exists() else None))
+        listas[conjunto] = itens
+    return gravar_base(destino, saida, listas)
+
+
 def sha256(caminho):
     h = hashlib.sha256()
     with open(caminho, "rb") as f:
@@ -170,6 +229,7 @@ def main(argv=None):
                     "python": platform.python_version()},
         "inicio": datetime.now().astimezone().isoformat(timespec="seconds"),
     }
+    registro["base"] = fotografar_base(destino, args.saida)
     (destino / "treino.json").write_text(json.dumps(registro, indent=2, ensure_ascii=False) + "\n",
                                          encoding="utf-8")
 
