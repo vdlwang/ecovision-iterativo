@@ -7,8 +7,10 @@ teste.txt, como o backend: na confiança do backend (config.json) e com o
 mapeamento de classe para material do backend (backend/deteccao.py). Casa
 cada caixa prevista com um objeto anotado por IoU (as maiores primeiro, uma
 para uma, independentemente da classe) e conta (material real, material
-previsto). Linha "(sem objeto)": caixa prevista onde não há objeto (ou uma a
-mais no mesmo objeto); coluna "(nenhuma)": objeto que o modelo não detectou.
+previsto). "nada" é o mesmo nos dois eixos: linha nada = caixa prevista onde
+não há objeto (ou uma a mais no mesmo objeto); coluna nada = objeto que o
+modelo não detectou; a célula nada × nada conta as imagens sem objeto em que
+o modelo não detectou nada (por imagem, já que ali não há caixa a contar).
 
 Grava em <treino>/ a figura matriz_confusao_materiais.png (os dois modelos
 lado a lado) e os números em matriz_materiais.json. O treinar.py chama isto
@@ -42,8 +44,7 @@ NAO_OBJETO = {"background"}   # classes que não são objeto: a caixa é ignorad
 MATERIAIS = [deteccao.PLASTIC, deteccao.METAL, deteccao.GLASS, deteccao.PAPER]
 NOMES = {deteccao.PLASTIC: "plástico", deteccao.METAL: "metal", deteccao.GLASS: "vidro",
          deteccao.PAPER: "papel", deteccao.OTHER: "outro"}
-SEM_OBJETO = "(sem objeto)"   # linha: previsão sem objeto anotado
-NENHUMA = "(nenhuma)"         # coluna: objeto anotado não detectado
+NADA = "nada"   # linha: caixa sem objeto; coluna: objeto não detectado; os dois: imagem vazia certa
 
 
 def material(nome_classe):
@@ -68,8 +69,11 @@ def casar(reais, previstas, limiar=IOU_CASAR):
     """
     Pares (material real, material previsto) de uma imagem; reais e previstas
     são [(material, caixa)]. Casamento guloso pelo maior IoU, uma para uma, sem
-    olhar o material; quem sobra vira (real, NENHUMA) ou (SEM_OBJETO, previsto).
+    olhar o material; quem sobra vira (real, NADA) ou (NADA, previsto). Imagem
+    sem objeto e sem previsão: um (NADA, NADA).
     """
+    if not reais and not previstas:
+        return [(NADA, NADA)]
     candidatos = sorted(((iou(r[1], p[1]), i, j) for i, r in enumerate(reais)
                          for j, p in enumerate(previstas)), reverse=True)
     usados_r, usados_p, pares = set(), set(), []
@@ -81,8 +85,8 @@ def casar(reais, previstas, limiar=IOU_CASAR):
         usados_r.add(i)
         usados_p.add(j)
         pares.append((reais[i][0], previstas[j][0]))
-    pares += [(r[0], NENHUMA) for i, r in enumerate(reais) if i not in usados_r]
-    pares += [(SEM_OBJETO, p[0]) for j, p in enumerate(previstas) if j not in usados_p]
+    pares += [(r[0], NADA) for i, r in enumerate(reais) if i not in usados_r]
+    pares += [(NADA, p[0]) for j, p in enumerate(previstas) if j not in usados_p]
     return pares
 
 
@@ -95,17 +99,22 @@ def contar(pares):
 
 
 def eixos(*contagens):
-    """(linhas, colunas): os 4 materiais, "outro" só se aparece, e as sobras."""
+    """(linhas, colunas): os 4 materiais, "outro" só se aparece, e nada."""
     vistos = {m for c in contagens for par in c for m in par}
     materiais = MATERIAIS + ([deteccao.OTHER] if deteccao.OTHER in vistos else [])
-    return materiais + [SEM_OBJETO], materiais + [NENHUMA]
+    return materiais + [NADA], materiais + [NADA]
 
 
-def resumo(contagem):
-    """{objetos, certos}: objetos anotados e quantos saíram com o material certo."""
-    objetos = sum(n for (r, _), n in contagem.items() if r != SEM_OBJETO)
-    certos = sum(n for (r, p), n in contagem.items() if r == p)
-    return {"objetos": objetos, "certos": certos}
+def resumo(contagem, vazias=0):
+    """
+    {objetos, certos, vazias, vazias_certas}: objetos anotados e quantos
+    saíram com o material certo; imagens sem objeto e quantas ficaram sem
+    detecção.
+    """
+    objetos = sum(n for (r, _), n in contagem.items() if r != NADA)
+    certos = sum(n for (r, p), n in contagem.items() if r == p != NADA)
+    return {"objetos": objetos, "certos": certos, "vazias": vazias,
+            "vazias_certas": contagem.get((NADA, NADA), 0)}
 
 
 def ler_rotulos(caminho, nomes):
@@ -179,8 +188,11 @@ def peso_de_partida(treino, saida):
     return None
 
 
-def desenhar(paineis, destino, rodape):
-    """paineis: [(título, contagem)]; grava a figura com uma matriz por painel."""
+def desenhar(paineis, destino, rodape, vazias=0):
+    """
+    paineis: [(título, contagem)]; grava a figura com uma matriz por painel.
+    vazias: imagens sem objeto na base (para o título).
+    """
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -206,9 +218,11 @@ def desenhar(paineis, destino, rodape):
         ax.set_yticks(range(len(linhas)), [NOMES.get(r, r) for r in linhas])
         ax.set_xlabel("Previsto")
         ax.set_ylabel("Real")
-        r = resumo(contagem)
-        ax.set_title(f"{titulo}\n{r['certos']} de {r['objetos']} objetos com o material certo",
-                     loc="left")
+        r = resumo(contagem, vazias)
+        texto = f"{r['certos']} de {r['objetos']} objetos com o material certo"
+        if vazias:
+            texto += f"; {r['vazias_certas']} de {vazias} imagens vazias sem detecção"
+        ax.set_title(f"{titulo}\n{texto}", loc="left")
     figura.suptitle("Matriz de confusão por material", x=0.01, ha="left", fontsize=16)
     figura.text(0.01, 0.01, rodape, fontsize=10, color="dimgray")
     figura.tight_layout(rect=(0, 0.05, 1, 1))
@@ -243,16 +257,18 @@ def gerar(treino, saida, confianca=None, comparar=None, dispositivo=None):
     modelos.append((f"Treino novo ({treino.name})", novo))
     paineis = [(titulo, avaliar(peso, pares_imagem, nomes, confianca, dispositivo))
                for titulo, peso in modelos]
+    vazias = sum(1 for _, rotulo in pares_imagem if not ler_rotulos(rotulo, nomes))
 
     rodape = (f"Base de teste: {len(pares_imagem)} imagens. Confiança ≥ {confianca:g} (a do "
               f"backend), caixas casadas por IoU ≥ {IOU_CASAR:g}. Contorno tracejado = acerto.\n"
-              f"{SEM_OBJETO} = detecção onde não há objeto anotado; {NENHUMA} = objeto anotado "
-              "que o modelo não detectou.")
-    desenhar(paineis, treino / "matriz_confusao_materiais.png", rodape)
+              f"Real {NADA}: detecção onde não há objeto anotado. Previsto {NADA}: objeto anotado "
+              f"que o modelo não detectou. {NADA} × {NADA}: imagem sem objeto e sem detecção "
+              "(conta imagens, não caixas).")
+    desenhar(paineis, treino / "matriz_confusao_materiais.png", rodape, vazias)
     registro = {
         "gerado_em": datetime.now().astimezone().isoformat(timespec="seconds"),
         "imagens_teste": len(pares_imagem), "confianca": confianca, "iou": IOU_CASAR,
-        "modelos": [{"titulo": titulo, "peso": str(peso), **resumo(c),
+        "modelos": [{"titulo": titulo, "peso": str(peso), **resumo(c, vazias),
                      "matriz": [{"real": r, "previsto": p, "n": n}
                                 for (r, p), n in sorted(c.items())]}
                     for (titulo, peso), (_, c) in zip(modelos, paineis)],

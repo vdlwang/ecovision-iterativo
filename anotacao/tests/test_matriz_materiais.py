@@ -28,18 +28,24 @@ def test_casar_um_para_um_pelo_maior_iou():
                  (P, garrafa),
                  (V, (0.45, 0.0, 0.55, 0.1))]    # onde não há objeto
     pares = mm.casar(reais, previstas)
-    assert sorted(pares) == sorted([(M, M), (P, P), (PA, mm.NENHUMA),
-                                    (mm.SEM_OBJETO, P), (mm.SEM_OBJETO, V)])
-    assert mm.casar([], []) == []
+    assert sorted(pares) == sorted([(M, M), (P, P), (PA, mm.NADA),
+                                    (mm.NADA, P), (mm.NADA, V)])
+    # imagem vazia: sem previsão é acerto (nada × nada); com previsão, falso positivo
+    assert mm.casar([], []) == [(mm.NADA, mm.NADA)]
+    assert mm.casar([], [(M, (0.1, 0.1, 0.2, 0.2))]) == [(mm.NADA, M)]
 
 
 def test_eixos_e_resumo():
-    contagem = mm.contar([(M, M), (P, M), (P, M), (PA, mm.NENHUMA), (mm.SEM_OBJETO, P)])
+    contagem = mm.contar([(M, M), (P, M), (P, M), (PA, mm.NADA), (mm.NADA, P)])
     assert contagem[(P, M)] == 2
     linhas, colunas = mm.eixos(contagem)
-    assert linhas == [P, M, V, PA, mm.SEM_OBJETO] and colunas[-1] == mm.NENHUMA
+    assert linhas == [P, M, V, PA, mm.NADA] and colunas[-1] == mm.NADA
     assert O in mm.eixos(contagem, {(O, P): 1})[0]
-    assert mm.resumo(contagem) == {"objetos": 4, "certos": 1}
+    assert mm.resumo(contagem) == {"objetos": 4, "certos": 1, "vazias": 0, "vazias_certas": 0}
+    # nada × nada não é objeto nem acerto de material: conta só nas vazias
+    contagem[(mm.NADA, mm.NADA)] = 2
+    assert mm.resumo(contagem, vazias=3) == {"objetos": 4, "certos": 1, "vazias": 3,
+                                             "vazias_certas": 2}
 
 
 def test_ler_rotulos(tmp_path):
