@@ -393,7 +393,11 @@ O resto é o padrão do Ultralytics (otimizador, aumento de dados...). O resulta
 ```bash
 python anotacao/matriz_materiais.py anotacao/anotacoes/treinos/best-20261203-190003
 python anotacao/matriz_materiais.py <treino> --comparar yolo_models/taco/best.pt --confianca 0.35
+python anotacao/matriz_materiais.py <treino> --legado --comparar \
+    yolo_models/taco/yolov8s.pt yolo_models/taco/best.pt anotacao/anotacoes/treinos/<outro>
 ```
+
+`--comparar` aceita vários pesos (`.pt`) ou pastas de treino, um painel cada (3 por linha). `--legado` troca a base pelas validações das fotos da equipe (`legado/database`, 4 cenários, 88 imagens, com as correções de vidro do `avaliar.py`) e grava `matriz_confusao_materiais_legado.png` e `matriz_materiais_legado.json`: fora da esteira, mas com 59 latas e 94 vidros, que a base da esteira ainda tem pouco. Serve para ver se um treino perdeu o que o peso de partida sabia; em 2026-12-03, o yolov8s TACO acertava 50 das 59 latas, o `best.pt` da equipe 2, e os treinos da esteira entre 12 e 30. O `best.pt` da equipe treinou nessas cenas, então sai favorecido ali.
 
 A base é o `teste.txt` atual (refeito do banco), não o do momento do treino, para dois treinos se compararem no mesmo teste; o `best.pt` novo escolheu a época olhando esse teste, então ele sai favorecido.
 

@@ -93,3 +93,65 @@ def test_gerar_com_previsao_falsa(tmp_path, monkeypatch):
     assert json.loads((treino / "matriz_materiais.json").read_text())["confianca"] == 0.3
     with pytest.raises(ValueError, match="best.pt"):
         mm.gerar(saida / "treinos" / "outro", saida)
+
+
+def test_verdade_legado_com_correcoes(tmp_path):
+    validacao = tmp_path / "tcc-x" / "YOLO_dataset" / "validation"
+    (validacao / "images").mkdir(parents=True)
+    (validacao / "labels").mkdir()
+    (validacao.parent / "data.yaml").write_text(
+        "names:\n- Drink can\n- Glass bottle\n- Glass jar\n- Background\n")
+    for nome in ("a", "b"):
+        (validacao / "images" / f"{nome}.jpg").write_bytes(b"x")
+    (validacao / "labels" / "a.txt").write_text(
+        "0 0.5 0.5 0.2 0.2\n1 0.2 0.2 0.1 0.1\n3 0.8 0.8 0.1 0.1\n")
+    correcoes = tmp_path / "correcoes.yaml"
+    correcoes.write_text(f"correcoes:\n  {validacao / 'labels' / 'a.txt'}:\n"
+                         "    - {linha: 2, de: Glass bottle, para: Glass jar}\n")
+    verdade = mm.verdade_legado([validacao], correcoes)
+    a, b = sorted(verdade)
+    assert [m for m, _ in verdade[a]] == [M, V]       # Background fica de fora
+    assert verdade[b] == []                            # sem .txt: sem objeto
+    errada = tmp_path / "errada.yaml"
+    errada.write_text(f"correcoes:\n  {validacao / 'labels' / 'a.txt'}:\n"
+                      "    - {linha: 1, de: Glass bottle, para: Glass jar}\n")
+    with pytest.raises(ValueError, match="esperava"):
+        mm.verdade_legado([validacao], errada)
+
+
+def test_resolver_peso(tmp_path):
+    (tmp_path / "t1" / "weights").mkdir(parents=True)
+    assert mm.resolver_peso(tmp_path / "t1") == ("t1", tmp_path / "t1" / "weights" / "best.pt")
+    assert mm.resolver_peso(tmp_path / "t1" / "weights" / "best.pt")[0] == "t1"
+    assert mm.resolver_peso(tmp_path / "yolov8s.pt")[0] == "yolov8s.pt"
+
+
+def test_gerar_legado_com_varios_pesos(tmp_path, monkeypatch):
+    pytest.importorskip("matplotlib")
+    import saida as formato
+    saida = tmp_path / "anotacoes"
+    (saida / "images").mkdir(parents=True)
+    formato.preparar(saida, ["Drink can"])
+    treino = saida / "treinos" / "novo"
+    (treino / "weights").mkdir(parents=True)
+    (treino / "weights" / "best.pt").write_bytes(b"x")
+    outro = saida / "treinos" / "outro"
+    (outro / "weights").mkdir(parents=True)
+    (outro / "weights" / "best.pt").write_bytes(b"x")
+    taco = tmp_path / "yolov8s.pt"
+    taco.write_bytes(b"x")
+    lata = (0.1, 0.1, 0.4, 0.4)
+    img = tmp_path / "l.jpg"
+    monkeypatch.setattr(mm, "verdade_legado", lambda: {img: [(M, lata)]})
+    monkeypatch.setattr(formato, "exportar", lambda s: pytest.fail("legado não exporta"))
+    acertam = {str(taco), str(treino / "weights" / "best.pt")}
+    monkeypatch.setattr(mm, "prever", lambda peso, imagens, *a, **k:
+                        {i: [(M, lata)] if str(peso) in acertam else [] for i in imagens})
+    registro = mm.gerar(treino, saida, 0.3, [taco, outro], base="legado")
+    assert [(m["titulo"], m["certos"]) for m in registro["modelos"]] == [
+        ("yolov8s.pt", 1), ("outro", 0), ("Treino novo (novo)", 1)]
+    assert registro["modelos"][0]["por_material"][M] == {"certos": 1, "objetos": 1}
+    assert registro["modelos"][0]["por_material"][V] == {"certos": 0, "objetos": 0}
+    assert (treino / "matriz_confusao_materiais_legado.png").exists()
+    assert json.loads((treino / "matriz_materiais_legado.json").read_text())["base"] == "legado"
+    assert not (treino / "matriz_materiais.json").exists()

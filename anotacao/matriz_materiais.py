@@ -18,6 +18,15 @@ ao fim de cada treino; para um treino já feito:
 
     python anotacao/matriz_materiais.py anotacao/anotacoes/treinos/best-20261203-190003
 
+Com --legado, a base são as validações das fotos da equipe (legado/database,
+os 4 cenários, 88 imagens, com as correções de vidro do avaliar.py): fora da
+esteira, com muitas latas (59) e vidros (94), que a base da esteira ainda tem
+pouco. Mede se um treino perdeu o que o peso de partida sabia; o best.pt da
+equipe treinou nessas cenas, então ele sai favorecido ali.
+
+    python anotacao/matriz_materiais.py <treino> --legado --comparar \
+        yolo_models/taco/yolov8s.pt yolo_models/taco/best.pt anotacao/anotacoes/treinos/<outro>
+
 A base é o teste.txt atual (refeito do banco antes), não a do momento do
 treino: assim dois treinos se comparam no mesmo teste. Lembre que a melhor
 época foi escolhida olhando esse teste: os números saem otimistas.
@@ -39,6 +48,7 @@ CONFIG_BACKEND = RAIZ / "backend" / "config.json"
 CONFIANCA_PADRAO = 0.35   # a do CONFIG_PADRAO do backend, sem config.json
 IOU_CASAR = 0.45
 LADO = 640
+POR_LINHA = 3   # painéis por linha da figura
 NAO_OBJETO = {"background"}   # classes que não são objeto: a caixa é ignorada
 
 MATERIAIS = [deteccao.PLASTIC, deteccao.METAL, deteccao.GLASS, deteccao.PAPER]
@@ -133,12 +143,43 @@ def ler_rotulos(caminho, nomes):
     return objetos
 
 
-def imagens_teste(saida):
-    """[(imagem, rótulo)] do teste.txt."""
+def verdade_teste(saida):
+    """{imagem: objetos} do teste.txt, com os rótulos de labels/ (já exportados)."""
     saida = Path(saida)
+    nomes = formato.nomes_classes(saida)
     imagens = [saida / linha.strip() for linha in
                (saida / "teste.txt").read_text(encoding="utf-8").splitlines() if linha.strip()]
-    return [(i, saida / "labels" / f"{i.stem}.txt") for i in imagens]
+    return {i: ler_rotulos(saida / "labels" / f"{i.stem}.txt", nomes) for i in imagens}
+
+
+def verdade_legado(datasets=None, correcoes=None):
+    """
+    {imagem: objetos} das validações das fotos da equipe (legado/database, os 4
+    cenários), com as correções de correcoes_rotulos.yaml (o vidro), como o
+    avaliar.py as lê.
+    """
+    import yaml
+    import avaliar as aval
+    datasets = aval.DATASETS_PADRAO if datasets is None else datasets
+    correcoes = aval.carregar_correcoes(aval.CORRECOES_PADRAO if correcoes is None
+                                        else correcoes)
+    verdade = {}
+    for validacao in map(Path, datasets):
+        with open(validacao.parent / "data.yaml", encoding="utf-8") as f:
+            nomes = yaml.safe_load(f)["names"]
+        nomes = [nomes[i] for i in sorted(nomes)] if isinstance(nomes, dict) else list(nomes)
+        for imagem in sorted(p for p in (validacao / "images").iterdir()
+                             if p.suffix.lower() in aval.EXTENSOES_IMAGEM):
+            rotulo = validacao / "labels" / f"{imagem.stem}.txt"
+            if not rotulo.exists():
+                verdade[imagem] = []
+                continue
+            objetos, _ = aval.ler_verdade(rotulo, nomes, nomes, correcoes.get(rotulo.resolve()))
+            verdade[imagem] = [(material(nomes[c]), caixa) for c, caixa in objetos
+                               if material(nomes[c]) is not None]
+    if not verdade:
+        raise ValueError("nenhuma imagem nas validações de legado/database")
+    return verdade
 
 
 def confianca_backend(config=CONFIG_BACKEND):
@@ -150,31 +191,58 @@ def confianca_backend(config=CONFIG_BACKEND):
 
 
 def prever(peso, imagens, confianca, lado=LADO, dispositivo=None):
-    """{imagem: [(material, caixa normalizada)]} do peso nas imagens."""
+    """
+    {imagem: [(material, caixa normalizada)]} do peso nas imagens. Libera a
+    GPU ao fim: com vários modelos seguidos, a de 4 GB enchia.
+    """
+    import gc
+    import torch
     from ultralytics import YOLO
     modelo = YOLO(str(peso))
     previstas = {}
-    for imagem, resultado in zip(imagens, modelo.predict(
-            [str(i) for i in imagens], conf=confianca, imgsz=lado, device=dispositivo,
-            stream=True, verbose=False)):
-        caixas = resultado.boxes
-        lista = []
-        for cls, xyxyn in zip(caixas.cls.tolist(), caixas.xyxyn.tolist()):
-            m = material(resultado.names[int(cls)])
-            if m is not None:
-                lista.append((m, tuple(xyxyn)))
-        previstas[imagem] = lista
+    try:
+        for imagem in imagens:
+            [resultado] = modelo.predict(str(imagem), conf=confianca, imgsz=lado,
+                                         device=dispositivo, verbose=False)
+            caixas = resultado.boxes
+            lista = []
+            for cls, xyxyn in zip(caixas.cls.tolist(), caixas.xyxyn.tolist()):
+                m = material(resultado.names[int(cls)])
+                if m is not None:
+                    lista.append((m, tuple(xyxyn)))
+            previstas[imagem] = lista
+    finally:
+        del modelo
+        gc.collect()
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
     return previstas
 
 
-def avaliar(peso, pares_imagem, nomes, confianca, dispositivo=None):
-    """Contagem de (real, previsto) do peso nas imagens de teste."""
-    imagens = [i for i, _ in pares_imagem]
-    previstas = prever(peso, imagens, confianca, dispositivo=dispositivo)
+def avaliar(peso, verdade, confianca, dispositivo=None):
+    """Contagem de (real, previsto) do peso nas imagens de verdade {imagem: objetos}."""
+    previstas = prever(peso, list(verdade), confianca, dispositivo=dispositivo)
     pares = []
-    for imagem, rotulo in pares_imagem:
-        pares += casar(ler_rotulos(rotulo, nomes), previstas[imagem])
+    for imagem, objetos in verdade.items():
+        pares += casar(objetos, previstas[imagem])
     return contar(pares)
+
+
+def por_material(contagem):
+    """{material: (certos, objetos)}: os 4 materiais sempre, "outro" se aparece."""
+    materiais = [m for m in eixos(contagem)[0] if m != NADA]
+    return {m: (contagem.get((m, m), 0),
+                sum(n for (r, _), n in contagem.items() if r == m)) for m in materiais}
+
+
+def resolver_peso(caminho):
+    """(título, .pt): uma pasta de treino vira o weights/best.pt dela."""
+    caminho = Path(caminho)
+    if caminho.is_dir():
+        return caminho.name, caminho / "weights" / "best.pt"
+    if caminho.parent.name == "weights":
+        return caminho.parent.parent.name, caminho
+    return caminho.name, caminho
 
 
 def peso_de_partida(treino, saida):
@@ -200,9 +268,14 @@ def desenhar(paineis, destino, rodape, vazias=0):
 
     linhas, colunas = eixos(*(c for _, c in paineis))
     maximo = max([n for _, c in paineis for n in c.values()] or [1])
-    figura, eixos_mpl = plt.subplots(1, len(paineis), figsize=(8 * len(paineis), 7.5),
-                                     squeeze=False)
-    for ax, (titulo, contagem) in zip(eixos_mpl[0], paineis):
+    colunas_fig = min(POR_LINHA, len(paineis))
+    linhas_fig = -(-len(paineis) // colunas_fig)
+    altura = 7 * linhas_fig + 1.2
+    figura, eixos_mpl = plt.subplots(linhas_fig, colunas_fig, squeeze=False,
+                                     figsize=(8 * colunas_fig, altura))
+    for ax in eixos_mpl.flat[len(paineis):]:
+        ax.set_visible(False)
+    for ax, (titulo, contagem) in zip(eixos_mpl.flat, paineis):
         matriz = [[contagem.get((r, p), 0) for p in colunas] for r in linhas]
         ax.imshow(matriz, cmap="Blues", vmin=0, vmax=maximo)
         for i, linha in enumerate(matriz):
@@ -224,84 +297,117 @@ def desenhar(paineis, destino, rodape, vazias=0):
             texto += f"; {r['vazias_certas']} de {vazias} imagens vazias sem detecção"
         ax.set_title(f"{titulo}\n{texto}", loc="left")
     figura.suptitle("Matriz de confusão por material", x=0.01, ha="left", fontsize=16)
-    figura.text(0.01, 0.01, rodape, fontsize=10, color="dimgray")
-    figura.tight_layout(rect=(0, 0.05, 1, 1))
+    figura.text(0.01, 0.01, rodape, fontsize=10, color="dimgray", va="bottom")
+    # reserva ~0,8 polegada embaixo para o rodapé e ~0,5 em cima para o título
+    figura.tight_layout(rect=(0, 0.8 / altura, 1, 1 - 0.5 / altura))
     figura.savefig(destino, dpi=120)
     plt.close(figura)
     return destino
 
 
-def gerar(treino, saida, confianca=None, comparar=None, dispositivo=None):
+BASES = {
+    "teste": ("matriz_confusao_materiais.png", "matriz_materiais.json"),
+    "legado": ("matriz_confusao_materiais_legado.png", "matriz_materiais_legado.json"),
+}
+
+
+def gerar(treino, saida, confianca=None, comparar=None, dispositivo=None, base="teste"):
     """
-    Grava matriz_confusao_materiais.png e matriz_materiais.json em treino/,
-    do best.pt do treino e do peso de comparação (padrão: o de partida, se
-    ainda existe). Devolve o dicionário gravado no json.
+    Grava a figura e o json (BASES[base]) em treino/, do best.pt do treino e
+    dos pesos de comparação (comparar: .pt ou pastas de treino; padrão: o de
+    partida, se ainda existe). base "teste": o teste.txt atual, refeito do
+    banco; "legado": as validações das fotos da equipe. Devolve o dicionário
+    gravado no json.
     """
     treino, saida = Path(treino), Path(saida)
     novo = treino / "weights" / "best.pt"
     if not novo.is_file():
         raise ValueError(f"{novo} não existe: o treino terminou?")
-    formato.exportar(saida)
-    pares_imagem = imagens_teste(saida)
-    if not pares_imagem:
-        raise ValueError("teste.txt vazio: nada para avaliar")
-    nomes = formato.nomes_classes(saida)
+    if base == "teste":
+        formato.exportar(saida)
+        verdade = verdade_teste(saida)
+        if not verdade:
+            raise ValueError("teste.txt vazio: nada para avaliar")
+        descricao = f"Base de teste: {len(verdade)} imagens"
+    else:
+        verdade = verdade_legado()
+        descricao = (f"Fotos da equipe (legado/, 4 cenários, fora da esteira): {len(verdade)} "
+                     "imagens, vidro corrigido; o best.pt da equipe treinou nessas cenas")
     confianca = confianca_backend() if confianca is None else confianca
-    comparar = Path(comparar) if comparar else peso_de_partida(treino, saida)
 
     modelos = []
-    if comparar is not None:
-        rotulo = (comparar.parent.parent.name if comparar.parent.name == "weights"
-                  else comparar.name)
-        modelos.append((f"Peso de partida ({rotulo})", comparar))
+    if comparar:
+        modelos += [resolver_peso(c) for c in comparar]
+    else:
+        partida = peso_de_partida(treino, saida)
+        if partida is not None:
+            modelos.append((f"Peso de partida ({resolver_peso(partida)[0]})", partida))
+        else:
+            print("Aviso: o peso de partida não foi achado; a matriz tem só o treino novo "
+                  "(passe --comparar)")
+    for _, peso in modelos:
+        if not Path(peso).is_file():
+            raise ValueError(f"{peso} não existe")
     modelos.append((f"Treino novo ({treino.name})", novo))
-    paineis = [(titulo, avaliar(peso, pares_imagem, nomes, confianca, dispositivo))
+    paineis = [(titulo, avaliar(peso, verdade, confianca, dispositivo))
                for titulo, peso in modelos]
-    vazias = sum(1 for _, rotulo in pares_imagem if not ler_rotulos(rotulo, nomes))
+    vazias = sum(1 for objetos in verdade.values() if not objetos)
 
-    rodape = (f"Base de teste: {len(pares_imagem)} imagens. Confiança ≥ {confianca:g} (a do "
-              f"backend), caixas casadas por IoU ≥ {IOU_CASAR:g}. Contorno tracejado = acerto.\n"
+    rodape = (f"{descricao}. Confiança ≥ {confianca:g} (a do backend), caixas casadas por "
+              f"IoU ≥ {IOU_CASAR:g}. Contorno tracejado = acerto.\n"
               f"Real {NADA}: detecção onde não há objeto anotado. Previsto {NADA}: objeto anotado "
               f"que o modelo não detectou. {NADA} × {NADA}: imagem sem objeto e sem detecção "
               "(conta imagens, não caixas).")
-    desenhar(paineis, treino / "matriz_confusao_materiais.png", rodape, vazias)
+    figura, arquivo_json = BASES[base]
+    desenhar(paineis, treino / figura, rodape, vazias)
     registro = {
         "gerado_em": datetime.now().astimezone().isoformat(timespec="seconds"),
-        "imagens_teste": len(pares_imagem), "confianca": confianca, "iou": IOU_CASAR,
+        "base": base, "imagens": len(verdade), "confianca": confianca, "iou": IOU_CASAR,
         "modelos": [{"titulo": titulo, "peso": str(peso), **resumo(c, vazias),
+                     "por_material": {m: {"certos": a, "objetos": n}
+                                      for m, (a, n) in por_material(c).items()},
                      "matriz": [{"real": r, "previsto": p, "n": n}
                                 for (r, p), n in sorted(c.items())]}
                     for (titulo, peso), (_, c) in zip(modelos, paineis)],
     }
-    (treino / "matriz_materiais.json").write_text(
+    (treino / arquivo_json).write_text(
         json.dumps(registro, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    if comparar is None:
-        print("Aviso: o peso de partida não foi achado; a matriz tem só o treino novo "
-              "(passe --comparar)")
+    largura = max(len(m["titulo"]) for m in registro["modelos"])
     for m in registro["modelos"]:
-        print(f"{m['titulo']}: {m['certos']} de {m['objetos']} objetos com o material certo")
-    print(f"Matriz: {treino / 'matriz_confusao_materiais.png'}")
+        materiais = "  ".join(f"{NOMES.get(k, k)} {v['certos']}/{v['objetos']}"
+                              for k, v in m["por_material"].items())
+        print(f"{m['titulo']:<{largura}}  {m['certos']}/{m['objetos']} com o material certo"
+              f"  ({materiais})")
+    print(f"Matriz: {treino / figura}")
     return registro
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(
-        description="Matriz de confusão por material de um treino, no teste.txt atual.")
+        description="Matriz de confusão por material de um treino, no teste.txt atual "
+                    "ou, com --legado, nas fotos da equipe.")
     parser.add_argument("treino", type=Path, help="pasta do treino (<saida>/treinos/<nome>)")
     parser.add_argument("--saida", type=Path,
                         help="diretório da anotação (padrão: o avô da pasta do treino)")
     parser.add_argument("--confianca", type=float,
                         help="confiança mínima (padrão: a do backend/config.json)")
-    parser.add_argument("--comparar", type=Path,
-                        help="peso para pôr ao lado (padrão: o de partida, do treino.json)")
+    parser.add_argument("--comparar", type=Path, nargs="+",
+                        help="pesos (.pt) ou pastas de treino para pôr ao lado (padrão: o "
+                             "de partida, do treino.json)")
+    parser.add_argument("--legado", action="store_true",
+                        help="avalia nas validações das fotos da equipe (legado/database, "
+                             "4 cenários, fora da esteira) em vez do teste.txt; grava "
+                             "matriz_confusao_materiais_legado.png e matriz_materiais_legado.json")
     parser.add_argument("--dispositivo", default=None, help="0 ou cpu (padrão: a GPU, se houver)")
     args = parser.parse_args(argv)
     saida = args.saida or args.treino.resolve().parent.parent
     if not formato.existe(saida):
         parser.error(f"{formato.caminho_banco(saida)} não existe; passe --saida")
-    if args.comparar is not None and not args.comparar.is_file():
-        parser.error(f"{args.comparar} não existe")
-    gerar(args.treino, saida, args.confianca, args.comparar, args.dispositivo)
+    for caminho in args.comparar or []:
+        if not resolver_peso(caminho)[1].is_file():
+            parser.error(f"{caminho} não é um .pt nem uma pasta de treino com weights/best.pt")
+    gerar(args.treino, saida, args.confianca, args.comparar, args.dispositivo,
+          "legado" if args.legado else "teste")
 
 
 if __name__ == "__main__":
