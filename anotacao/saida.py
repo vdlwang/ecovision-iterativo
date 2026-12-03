@@ -453,6 +453,23 @@ def registrar(saida, imagens, lote, dados_lote=None, agora=None):
     return [n for n, *_ in novas]
 
 
+def definir_regiao(saida, lote, regiao):
+    """
+    Troca a região de interesse de um lote já importado (regiao: [x1, y1, x2,
+    y2] normalizada, ou None para a imagem inteira). Só vale para as anotações
+    feitas depois: propostas, votos e revisões gravados não mudam. Devolve
+    quantas imagens do lote estão pendentes (as que valeria anotar de novo).
+    """
+    with abrir(saida) as con:
+        with transacao(con):
+            if con.execute("SELECT 1 FROM lotes WHERE nome = ?", (lote,)).fetchone() is None:
+                raise ValueError(f"lote '{lote}' não existe em {saida}")
+            con.execute("UPDATE lotes SET regiao = ? WHERE nome = ?",
+                        (None if regiao is None else json.dumps(list(regiao)), lote))
+            return con.execute("SELECT COUNT(*) FROM imagens WHERE lote = ? AND "
+                               "status = 'pendente'", (lote,)).fetchone()[0]
+
+
 def dentro_da_regiao(caixa, regiao):
     """Se o centro da caixa (normalizada) cai na região [x1, y1, x2, y2]; sem região, sim."""
     if regiao is None:
