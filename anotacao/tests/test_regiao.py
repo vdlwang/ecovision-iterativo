@@ -4,30 +4,15 @@ import sys
 from pathlib import Path
 
 import pytest
-from PIL import Image, ImageDraw
+from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import importar  # noqa: E402
+from auxiliar import esteira  # noqa: E402
 import regiao  # noqa: E402
 import saida as formato  # noqa: E402
 
 np = pytest.importorskip("numpy")
-
-
-def esteira(caminho, objeto=None, topo=0.10, base=0.88, iluminada=True):
-    """Lona escura entre duas bordas claras (faixas de 3% da altura), com um objeto claro."""
-    largura, altura = 400, 200
-    imagem = Image.new("L", (largura, altura), 8)
-    desenho = ImageDraw.Draw(imagem)
-    desenho.rectangle([0, topo * altura, largura, base * altura], fill=20)
-    if iluminada:   # mancha de luz na lona, mais clara que o resto mas não que a borda
-        desenho.ellipse([100, 70, 300, 160], fill=45)
-    for y in (topo - 0.03, base):
-        desenho.rectangle([0, y * altura, largura, (y + 0.03) * altura], fill=150)
-    if objeto is not None:
-        desenho.rectangle([objeto, 80, objeto + 40, 120], fill=230)
-    imagem.convert("RGB").save(caminho)
-    return caminho
 
 
 def test_estimar_faixa_pelo_perfil():

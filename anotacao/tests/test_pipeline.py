@@ -11,6 +11,7 @@ from PIL import Image
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import anotar  # noqa: E402
 import pipeline  # noqa: E402
+from auxiliar import esteira  # noqa: E402
 import saida as formato  # noqa: E402
 
 NOMES = ["Lata", "Garrafa"]
@@ -205,6 +206,73 @@ def test_opcoes_de_importacao_so_com_entradas(ambiente):
         pipeline.main([str(e["fotos"])] + e["base"])        # entradas sem --lote
     with pytest.raises(SystemExit):
         pipeline.main(e["base"])                            # saída sem importação
+
+
+def fotos_da_esteira(e):
+    """
+    Troca as fotos do ambiente por esteiras sintéticas, com o objeto em outro
+    lugar em cada, e acrescenta uma terceira (a mediana precisa de mais de
+    duas); devolve as detecções dela.
+    """
+    for i, nome in enumerate(("a", "b", "c")):
+        esteira(e["fotos"] / f"{nome}.jpg", objeto=40 + 130 * i)
+    return {"falso-1": [LATA], "falso-2": [LATA]}
+
+
+def test_regiao_auto_estima_e_retoma_com_a_gravada(ambiente, monkeypatch, capsys):
+    pytest.importorskip("numpy")
+    e = ambiente
+    monkeypatch.setitem(DETECCOES, "c", fotos_da_esteira(e))
+    comando = [str(e["fotos"]), "--lote", "l1", "--conjunto", "treino", "--regiao-auto"]
+    pipeline.main(comando + e["base"])
+    regiao = formato.ler_lotes(e["saida"])["l1"]["regiao"]
+    assert regiao == pytest.approx([0.0, 0.1, 1.0, 0.88], abs=0.011)
+    assert (e["saida"] / "regiao-l1.jpg").exists()
+    assert "Região estimada em 3" in capsys.readouterr().out
+    # retomar não estima de novo: uma estimativa diferente faria o importar recusar
+    monkeypatch.setattr(pipeline.estimativa, "estimar",
+                        lambda *a: pytest.fail("estimou de novo"))
+    pipeline.main(comando + e["base"])
+    assert "vale a região gravada" in capsys.readouterr().out
+    assert formato.ler_lotes(e["saida"])["l1"]["regiao"] == regiao
+
+
+def test_regiao_auto_que_falha_nao_mexe_na_saida(ambiente):
+    pytest.importorskip("numpy")
+    e = ambiente   # as fotos do ambiente são pretas: sem bordas claras
+    with pytest.raises(ValueError, match="--regiao-auto: achei 0 borda"):
+        pipeline.main([str(e["fotos"]), "--lote", "l1", "--regiao-auto"] + e["base"])
+    assert not e["saida"].exists()
+    assert e["falsos"]["falso-1"].chamadas == []
+
+
+def test_regiao_auto_baixa_demais_recusada(ambiente, monkeypatch):
+    e = ambiente
+    monkeypatch.setattr(pipeline.estimativa, "estimar", lambda *a: [0.0, 0.4, 1.0, 0.6])
+    with pytest.raises(ValueError, match="menos de 0.4"):
+        pipeline.main([str(e["fotos"]), "--lote", "l1", "--regiao-auto"] + e["base"])
+    assert not e["saida"].exists()
+
+
+def test_sem_regiao_avisa(ambiente, capsys):
+    e = ambiente
+    pipeline.main([str(e["fotos"]), "--lote", "l1", "--conjunto", "treino"] + e["base"])
+    assert "fica sem região de interesse" in capsys.readouterr().out
+    pipeline.main([str(e["fotos"] / "a.jpg"), "--lote", "l2", "--conjunto", "treino",
+                   "--regiao", "0", "0.1", "1", "0.9"] + e["base"])
+    assert "sem região" not in capsys.readouterr().out
+
+
+def test_opcoes_de_regiao(ambiente):
+    e = ambiente
+    for extra in (["--regiao-auto", "--regiao", "0", "0.1", "1", "0.9"],
+                  ["--regiao-margem", "0.02"],
+                  ["--regiao-auto", "--regiao-margem", "0.6"]):
+        with pytest.raises(SystemExit):
+            pipeline.main([str(e["fotos"]), "--lote", "l1"] + extra + e["base"])
+    with pytest.raises(SystemExit):
+        pipeline.main(e["base"] + ["--regiao-auto"])   # sem entradas
+    assert not e["saida"].exists()
 
 
 def test_max_caixas_vai_a_todos_os_anotadores():

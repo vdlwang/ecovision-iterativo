@@ -140,6 +140,14 @@ O `anotadores.yaml` lista os anotadores (`nome`, `tipo` e `opcoes`, as opções 
 | `--previa` | — | Grava também `previa/<anotador>/<nome>.jpg` |
 | `--max-caixas` | `1` | Caixas visíveis por imagem por cada anotador (vale sobre o `max-caixas` das opções do `anotadores.yaml`); `0` sem teto. As demais ficam como candidatas (`max-candidatas` nas opções) |
 | `--lote`, `--conjunto`, `--regiao`, `--lado-maximo`, `--link`, `--janela` | — | Como no `importar.py`; só com entradas |
+| `--regiao-auto` | — | Estima a região das próprias imagens, como o `regiao.py`, antes de importar, e grava a prévia em `<saida>/regiao-<lote>.jpg`. Se a estimativa falha (sem as duas bordas claras) ou dá menos de 40% da altura, para antes de mexer na saída. Num lote já importado, vale a região gravada. Não vai com `--regiao` |
+| `--regiao-margem` | `0` | Com `--regiao-auto`: fração da altura acrescentada acima e abaixo |
+
+Importar sem região dá um aviso: foi o que aconteceu com o lote 2, que perdeu cobertura por isso. Na esteira, use `--regiao-auto` e confira a prévia:
+
+```bash
+python anotacao/pipeline.py -o anotacoes backend/capturas/<sessão>/ --lote 3 --regiao-auto
+```
 
 ## Google Colab
 

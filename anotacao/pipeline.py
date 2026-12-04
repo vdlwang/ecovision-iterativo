@@ -7,6 +7,13 @@ teste, a união sem classe (votar.py), que fica no banco: a revisão do teste
 
     python anotacao/pipeline.py -o anotacoes fotos/ --lote 2026-11-15a
     python anotacao/pipeline.py -o anotacoes          # retoma: anota o que falta e vota
+    python anotacao/pipeline.py -o anotacoes backend/capturas/<sessão>/ --lote 3 --regiao-auto
+
+Região de interesse do lote: --regiao à mão, ou --regiao-auto, que a estima
+das imagens antes de importar (regiao.py: a lona entre as duas bordas claras
+desta montagem) e grava a prévia em <saida>/regiao-<lote>.jpg. Num lote já
+importado vale a região gravada. Sem região, a pipeline avisa: os anotadores
+olham o quadro inteiro, com as bordas da esteira competindo com o objeto.
 
 Retomável: a unidade de trabalho é (imagem, anotador). Cada proposta é
 gravada numa transação própria, e o anotar.py pula as imagens que já têm
@@ -29,6 +36,7 @@ import yaml
 
 import anotar
 import importar
+import regiao as estimativa
 import saida as formato
 import votar
 
@@ -36,6 +44,7 @@ DIR_SCRIPT = Path(__file__).resolve().parent
 CONFIG_PADRAO = DIR_SCRIPT / "anotadores.yaml"
 NOME_VALIDO = re.compile(r"[a-z0-9][a-z0-9._-]*")
 GRUPO_DETECCAO = "detecção"   # título do grupo de opções comuns no anotar.py
+ALTURA_MINIMA_REGIAO = 0.4    # --regiao-auto abaixo disso é recusada: estimativa suspeita
 
 
 def opcoes_permitidas(tipo):
@@ -148,6 +157,44 @@ def liberar_memoria():
         torch.cuda.empty_cache()
 
 
+def regiao_do_lote(saida, lote, arquivos, regiao, auto, margem=0.0):
+    """
+    A região a passar ao importar: a dada; com auto, a gravada se o lote já
+    existe (retomar não estima de novo, o importar recusaria uma diferente),
+    senão a estimada das imagens, com prévia. ValueError se a estimativa falha
+    ou sai baixa demais, antes de mexer na saída. Avisa quando o lote fica
+    sem região.
+    """
+    lotes = formato.ler_lotes(saida) if formato.existe(saida) else {}
+    existente = lotes.get(lote)
+    if auto and existente is not None:
+        regiao = existente["regiao"]
+        if regiao is not None:
+            print(f"Lote {lote} já importado: vale a região gravada, "
+                  f"{' '.join(f'{v:g}' for v in regiao)}")
+    elif auto:
+        try:
+            regiao = estimativa.estimar(arquivos, margem)
+        except ValueError as erro:
+            raise ValueError(f"--regiao-auto: {erro}") from None
+        if regiao[3] - regiao[1] < ALTURA_MINIMA_REGIAO:
+            raise ValueError(f"--regiao-auto estimou {' '.join(f'{v:g}' for v in regiao)}, "
+                             f"com menos de {ALTURA_MINIMA_REGIAO:g} da altura: confira com o "
+                             "regiao.py e passe --regiao à mão")
+        Path(saida).mkdir(parents=True, exist_ok=True)
+        previa = estimativa.desenhar(arquivos[len(arquivos) // 2], regiao,
+                                     Path(saida) / f"regiao-{lote}.jpg")
+        print(f"Região estimada em {len(arquivos)} imagem(ns): --regiao "
+              f"{' '.join(f'{v:g}' for v in regiao)}; confira na prévia: {previa}")
+    elif existente is not None:
+        regiao = regiao or existente["regiao"]
+    if regiao is None:
+        print(f"Aviso: o lote {lote} fica sem região de interesse; os anotadores olham o "
+              "quadro inteiro. Na esteira, use --regiao-auto (ou, depois, regiao.py --gravar "
+              "e anote de novo as pendentes).")
+    return regiao
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(
         description="Importa um lote (opcional), anota com os anotadores de anotadores.yaml "
@@ -177,6 +224,12 @@ def main(argv=None):
                             "imagem, 1 em 10 para o teste)")
     grupo.add_argument("--regiao", type=float, nargs=4, metavar=("X1", "Y1", "X2", "Y2"),
                        help="região de interesse do lote, normalizada")
+    grupo.add_argument("--regiao-auto", action="store_true",
+                       help="estima a região das imagens (regiao.py; lona entre bordas "
+                            "claras) e grava a prévia em <saida>/regiao-<lote>.jpg")
+    grupo.add_argument("--regiao-margem", type=float,
+                       help="com --regiao-auto: fração da altura acrescentada acima e "
+                            "abaixo (padrão: 0)")
     grupo.add_argument("--lado-maximo", type=int,
                        help="reduz imagens com o lado maior acima disso")
     grupo.add_argument("--link", action="store_true", help="link em vez de cópia")
@@ -184,11 +237,19 @@ def main(argv=None):
                        help="Δ em segundos: imagens capturadas a menos disso uma da outra "
                             f"vão ao mesmo conjunto; 0 desliga (padrão: {importar.JANELA_S})")
     args = parser.parse_args(argv)
-    importacao = [args.lote, args.conjunto, args.regiao, args.lado_maximo, args.janela]
+    importacao = [args.lote, args.conjunto, args.regiao, args.lado_maximo, args.janela,
+                  args.regiao_margem]
     if args.entradas and not args.lote:
         parser.error("entradas a importar precisam de --lote")
-    if not args.entradas and (any(v is not None for v in importacao) or args.link):
+    if not args.entradas and (any(v is not None for v in importacao) or args.link
+                              or args.regiao_auto):
         parser.error("as opções de importação só valem com entradas")
+    if args.regiao and args.regiao_auto:
+        parser.error("--regiao e --regiao-auto não vão juntas")
+    if args.regiao_margem is not None and not args.regiao_auto:
+        parser.error("--regiao-margem só com --regiao-auto")
+    if args.regiao_margem is not None and not 0 <= args.regiao_margem < 0.5:
+        parser.error("--regiao-margem entre 0 e 0,5")
     if args.lado_maximo is not None and args.lado_maximo < 32:
         parser.error("--lado-maximo pequeno demais")
     if args.janela is not None and args.janela < 0:
@@ -212,8 +273,10 @@ def main(argv=None):
 
     janela = importar.JANELA_S if args.janela is None else args.janela
     if arquivos:
+        regiao = regiao_do_lote(args.saida, args.lote, arquivos, args.regiao,
+                                args.regiao_auto, args.regiao_margem or 0.0)
         r = importar.importar(args.saida, arquivos, args.lote, nomes_classes, args.conjunto,
-                              args.regiao, args.lado_maximo, args.link,
+                              regiao, args.lado_maximo, args.link,
                               janela=janela)
         print(importar.resumo(args.lote, r))
         for linha in importar.relatorio(r, janela):
