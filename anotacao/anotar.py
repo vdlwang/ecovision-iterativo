@@ -33,7 +33,6 @@ import yaml
 from PIL import Image, ImageDraw, ImageFont, ImageOps
 
 import saida as formato
-from saida import linha_yolo  # noqa: F401 (usada pelos testes e pelo avaliar.py)
 from visualizar import gerar_pagina
 
 DIR_SCRIPT = Path(__file__).resolve().parent

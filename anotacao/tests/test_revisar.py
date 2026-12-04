@@ -106,8 +106,8 @@ def test_pagina(servidor):
     assert b"/api/imagens" in corpo
 
 
-def test_classes_com_material_e_atalho(tmp_path):
-    # Fundo está no banco mas não no classes.yaml; o atalho segue a ordem do
+def test_classes_com_material_e_ordem(tmp_path):
+    # Fundo está no banco mas não no classes.yaml; a ordem segue a ordem do
     # classes.yaml, não o id
     srv = revisar.criar_servidor(montar(tmp_path, ("Fundo", "Lata", "Garrafa")), CLASSES, porta=0)
     threading.Thread(target=srv.serve_forever, args=(0.05,), daemon=True).start()
@@ -116,9 +116,9 @@ def test_classes_com_material_e_atalho(tmp_path):
     srv.shutdown()
     srv.server_close()
     assert resposta == (200, [
-        {"id": 0, "nome": "Fundo", "material": None, "atalho": None},
-        {"id": 1, "nome": "Lata", "material": "metal", "atalho": 2},
-        {"id": 2, "nome": "Garrafa", "material": "plastic", "atalho": 1}])
+        {"id": 0, "nome": "Fundo", "material": None, "ordem": None},
+        {"id": 1, "nome": "Lata", "material": "metal", "ordem": 2},
+        {"id": 2, "nome": "Garrafa", "material": "plastic", "ordem": 1}])
 
 
 def test_fila_a_revisar_mais_incertas_antes(servidor):

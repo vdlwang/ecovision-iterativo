@@ -50,7 +50,6 @@ FAIXAS = [0.05, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.5, 1.01]
 IOU_ACERTO = 0.5
 IOU_CLIQUE = 0.75   # candidata "certa" no clique
 IOU_PRESENTE = 0.9  # a página esconde candidatas quase iguais a uma caixa já presente
-EXTENSOES_IMAGEM = {".jpg", ".jpeg", ".png", ".bmp", ".webp"}
 
 
 def nomes_do_dataset(pasta):
@@ -129,7 +128,7 @@ def listar_imagens(pastas):
     for pasta in pastas:
         nomes_dataset = nomes_do_dataset(pasta)
         imagens = sorted(p for p in (pasta / "images").iterdir()
-                         if p.suffix.lower() in EXTENSOES_IMAGEM)
+                         if p.suffix.lower() in formato.EXTENSOES_IMAGEM)
         if not imagens:
             raise ValueError(f"nenhuma imagem em {pasta / 'images'}")
         for imagem in imagens:

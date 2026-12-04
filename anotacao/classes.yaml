@@ -14,7 +14,9 @@
 #   nome:     nome da classe, um dos de nomes
 #   prompt:   descrição em inglês enviada ao anotador de vocabulário aberto,
 #             ou uma lista delas (a classe fica com a maior pontuação); o
-#             anotador yolo não usa: casa a classe com a do modelo pelo nome
+#             anotador yolo não usa: por padrão propõe qualquer classe do
+#             modelo que esteja em nomes; com --yolo-classes lista, só as
+#             daqui, casadas pelo nome
 #   material: classe-pai (nível 1): plastic, metal, glass, paper ou other
 #   reserva:  opcional; true faz a classe só vencer quando nenhuma outra chega
 #             ao limiar (classe genérica; medição no OBJETIVO.md, seção 5)

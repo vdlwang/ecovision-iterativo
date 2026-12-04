@@ -669,7 +669,7 @@ function opcoesPara(texto) {
   const consulta = normalizar(texto.trim());
   const chave = o => {
     const r = recentes.indexOf(o.c.id);
-    return [o.nivel, r < 0 ? Infinity : r, o.c.atalho ?? Infinity, o.c.id];
+    return [o.nivel, r < 0 ? Infinity : r, o.c.ordem ?? Infinity, o.c.id];
   };
   const comparar = (a, b) => {
     const [ka, kb] = [chave(a), chave(b)];
@@ -683,7 +683,7 @@ function opcoesPara(texto) {
     c: classes.find(c => c.id === s.id) ?? { id: s.id, nome: s.nome, material: null },
     nivel: 0, inicio: null, atalho: k < MAX_ATALHOS ? k + 1 : null,
     quem: s.anotadores.map(q => `${q.anotador} ${q.conf.toFixed(2)}`).join(", ") }));
-  const frequente = c => c.atalho !== null || recentes.includes(c.id);
+  const frequente = c => c.ordem !== null || recentes.includes(c.id);
   const resto = classes.filter(c => !sugestoes.some(s => s.c.id === c.id))
     .map(c => ({ c, nivel: frequente(c) ? 0 : 1, inicio: null })).sort(comparar);
   // Linha divisória antes do resto e antes das classes pouco usadas

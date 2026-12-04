@@ -6,9 +6,9 @@
 #           do anotar.py): minúsculas, dígitos, '.', '_' e '-'
 #   tipo:   o anotador do anotar.py (--anotador): grounding-dino, owlv2, yolo
 #   opcoes: opcional; opções do anotar.py sem o '--': as de detecção (modelo,
-#           piso, confianca, confianca-classe, iou, area-maxima, contencao) e
-#           as do próprio tipo (owlv2-frase, yolo-lado, yolo-classes). Sem elas, valem os
-#           padrões do anotar.py. Cada execução grava a versão e os parâmetros
+#           piso, confianca, confianca-classe, iou, area-maxima, contencao,
+#           max-caixas, max-candidatas) e as do próprio tipo (owlv2-frase,
+#           yolo-lado, yolo-classes). Sem elas, valem os padrões do anotar.py. Cada execução grava a versão e os parâmetros
 #           que usou, e a votação grava esta configuração (RNF07).
 #
 # voto: opcional.
@@ -17,7 +17,9 @@
 #              falhado, sem o revisor saber (T8); 0 desliga (padrão: 0.05)
 #
 # O trio é o da decisão 17: Grounding DINO, OWLv2 e o YOLO da equipe. A cada
-# ciclo, o YOLO retreinado (T12) troca o best.pt no terceiro.
+# ciclo, o YOLO retreinado (T12) troca o modelo do terceiro: o weights/best.pt
+# do treino novo. Treine a partir do yolov8s TACO com a base acumulada, não
+# do treino anterior (medida de 2026-12-03 no anotacao/README.md, treinar.py).
 
 anotadores:
   - nome: grounding-dino

@@ -39,6 +39,7 @@ from datetime import datetime
 from pathlib import Path
 
 import saida as formato
+from anotar import iou
 
 RAIZ = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(RAIZ / "backend"))
@@ -46,7 +47,7 @@ import deteccao  # noqa: E402  (o mapeamento classe -> material do backend)
 
 CONFIG_BACKEND = RAIZ / "backend" / "config.json"
 CONFIANCA_PADRAO = 0.35   # a do CONFIG_PADRAO do backend, sem config.json
-IOU_CASAR = 0.45
+IOU_CASAR = 0.5   # o mesmo do voto, do avaliar.py e do metricas.py
 LADO = 640
 POR_LINHA = 3   # painéis por linha da figura
 NAO_OBJETO = {"background"}   # classes que não são objeto: a caixa é ignorada
@@ -62,17 +63,6 @@ def material(nome_classe):
     if nome_classe.strip().lower() in NAO_OBJETO:
         return None
     return deteccao.map_taco_to_material(nome_classe)
-
-
-def iou(a, b):
-    """IoU de duas caixas (x1, y1, x2, y2)."""
-    largura = min(a[2], b[2]) - max(a[0], b[0])
-    altura = min(a[3], b[3]) - max(a[1], b[1])
-    if largura <= 0 or altura <= 0:
-        return 0.0
-    inter = largura * altura
-    uniao = (a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - inter
-    return inter / uniao if uniao > 0 else 0.0
 
 
 def casar(reais, previstas, limiar=IOU_CASAR):
@@ -128,19 +118,15 @@ def resumo(contagem, vazias=0):
 
 
 def ler_rotulos(caminho, nomes):
-    """[(material, caixa x1 y1 x2 y2 normalizada)] de um .txt YOLO (sem arquivo: nenhum)."""
-    if not caminho.exists():
-        return []
-    objetos = []
-    for linha in caminho.read_text(encoding="utf-8").splitlines():
-        if not linha.strip():
-            continue
-        classe, cx, cy, w, h = linha.split()[:5]
-        cx, cy, w, h = map(float, (cx, cy, w, h))
-        m = material(nomes[int(classe)])
-        if m is not None:
-            objetos.append((m, (cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2)))
-    return objetos
+    """
+    [(material, caixa x1 y1 x2 y2 normalizada)] de um .txt YOLO (sem arquivo:
+    nenhum). Linha inválida é erro: os rótulos vêm do exportar.
+    """
+    caixas, invalidas = formato.ler_rotulos(caminho)
+    if invalidas:
+        raise ValueError(f"{caminho}: {invalidas} linha(s) inválida(s)")
+    return [(m, caixa) for m, caixa in ((material(nomes[c]), caixa) for c, caixa in caixas or [])
+            if m is not None]
 
 
 def verdade_teste(saida):
@@ -169,7 +155,7 @@ def verdade_legado(datasets=None, correcoes=None):
             nomes = yaml.safe_load(f)["names"]
         nomes = [nomes[i] for i in sorted(nomes)] if isinstance(nomes, dict) else list(nomes)
         for imagem in sorted(p for p in (validacao / "images").iterdir()
-                             if p.suffix.lower() in aval.EXTENSOES_IMAGEM):
+                             if p.suffix.lower() in formato.EXTENSOES_IMAGEM):
             rotulo = validacao / "labels" / f"{imagem.stem}.txt"
             if not rotulo.exists():
                 verdade[imagem] = []

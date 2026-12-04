@@ -7,7 +7,7 @@ anotar.py enquanto a página está aberta aparecem sem reiniciar. Ao subir,
 refaz do banco os arquivos gerados (saida.exportar). Escuta só em 127.0.0.1.
 
     GET /                          a página
-    GET /api/classes               [{id, nome, material, atalho}]
+    GET /api/classes               [{id, nome, material, ordem}]
     GET /api/imagens?status=&ordem= fila, anotadores e contagem por situação
     GET /api/imagens/<nome>        voto (a base da edição), propostas, anotação
                                    final, status e revisão
@@ -63,12 +63,12 @@ class ErroHTTP(Exception):
 def listar_classes(saida, classes):
     """
     Classes do data.yaml. As que o anotador procura (classes.yaml) trazem o
-    material e o atalho, a posição delas na lista (1..), que a página usa nas
-    teclas 1-9 e no topo da busca; as outras, None.
+    material e a ordem, a posição delas na lista (1..), que a página usa para
+    pô-las antes na busca; as outras, None.
     """
     do_anotador = {c["nome"]: (k, c["material"]) for k, c in enumerate(classes, 1)}
     return [{"id": i, "nome": n, "material": do_anotador.get(n, (None, None))[1],
-             "atalho": do_anotador.get(n, (None, None))[0]}
+             "ordem": do_anotador.get(n, (None, None))[0]}
             for i, n in sorted(formato.nomes_classes(saida).items())]
 
 

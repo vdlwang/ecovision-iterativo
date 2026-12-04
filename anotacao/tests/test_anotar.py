@@ -187,7 +187,7 @@ def test_criar_passa_os_argumentos_proprios_do_detector():
 
 
 def test_linha_yolo():
-    assert anotar.linha_yolo(3, (0.2, 0.4, 0.6, 0.5)) == "3 0.400000 0.450000 0.400000 0.100000"
+    assert formato.linha_yolo(3, (0.2, 0.4, 0.6, 0.5)) == "3 0.400000 0.450000 0.400000 0.100000"
 
 
 def escrever_classes(tmp_path, classes):
@@ -397,7 +397,7 @@ def test_main_votado_reproduz_os_rotulos_de_antes(ambiente):
     votar.votar(saida, ["falso", "falso-b"])
     # Dois anotadores iguais: a aprovada tem os mesmos .txt que o anotar.py
     # gravava antes, direto das detecções, com o id de cada classe em NOMES
-    esperado = "".join(anotar.linha_yolo(NOMES.index(CLASSES[c]["nome"]), caixa) + "\n"
+    esperado = "".join(formato.linha_yolo(NOMES.index(CLASSES[c]["nome"]), caixa) + "\n"
                        for c, _, caixa in DETECCOES["a"])
     assert (saida / "labels" / "l1_a.txt").read_text() == esperado
     assert not (saida / "labels" / "l1_b.txt").exists()   # sem objeto: falhou (vazia)
