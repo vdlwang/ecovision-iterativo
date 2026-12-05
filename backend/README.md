@@ -19,6 +19,8 @@ As versões em `requirements.txt` são fixas (`==`), as testadas com Python 3.14
 
 O WebSocket escuta em `ws://localhost:8765`. Se a porta serial não abrir, o backend segue em modo demonstração: detecta e transmite, mas não aciona o ESP32. A thread `serial` tenta abrir a porta a cada 5 s (`SERIAL_RETRY_SECONDS`), na partida e depois de uma queda (cabo USB mexido, falha de escrita ou leitura), e sai do modo demonstração sozinha quando consegue. O backend não liga o motor sozinho, nem na partida nem numa reconexão: a esteira fica parada até ser ligada pelo Monitor. Abrir a porta reinicia o ESP32, que volta com o motor parado; o backend lê `ESP32 pronto.` e marca o motor desligado. Se o sistema der outro nome à porta depois de reconectar o cabo (`/dev/ttyACM0` vira `/dev/ttyACM1`), a reconexão não a acha: corrija `serial_port` e reinicie.
 
+A thread `yolo` (ângulos) e o handler do WebSocket (motor, ângulo de teste) escrevem na mesma porta, sob uma trava (`serial_lock`), para as linhas não se misturarem. Ninguém espera a resposta de um comando: a thread `serial` registra no log cada linha que o ESP32 envia. Uma resposta não pode ser casada com o comando que a gerou, porque o firmware só responde a um ângulo quando ele sai da fila (até 5 s por ângulo): no log, `ESP32: Servo movido para N graus` pode vir depois de outros comandos.
+
 ### Logs
 
 O backend registra com `logging` no terminal, no formato `hora nível [thread] mensagem` (threads `MainThread`, `yolo`, `camera`, `serial` e, com a captura, `captura`). Em INFO, o padrão, saem a inicialização, as conexões de clientes, cada disparo (`Disparando: #id → material → ângulo (votos: ...)`), as linhas que o ESP32 envia e as mudanças de configuração. Falhas de serial e de câmera saem em WARNING/ERROR. Para ver também cada comando enviado ao ESP32 (`→ ESP32: ...`) e as detecções de cada quadro:
@@ -204,6 +206,7 @@ Do frontend para o backend:
 Do backend para o frontend:
 
 - Um por quadro: `{"frame": <jpeg base64, sem as caixas>, "detections": [{"class", "material", "confidence", "bbox", "id"}], "fps", "motor_running", "serial_port"}`. `serial_port` é `null` em modo demonstração. `motor_running` é o último comando de motor que de fato saiu pela serial: começa `false`, não muda em modo demonstração e volta a `false` quando o ESP32 reinicia (o backend lê `ESP32 pronto.`). Quem quiser as caixas desenha a partir de `detections` (o Monitor faz isso no canvas). Também `captura_automatica` (se a captura automática está ligada) e `capturas_gravadas` (quadros gravados nesta execução, automáticos e manuais), `foco`: `{"auto", "valor"}` lido da câmera (`valor` `null` com o autofoco) e `exposicao`: `{"auto", "valor", "ganho"}` (`valor` `null` com a exposição automática); cada um `null` se a fonte não tem o controle (vídeo, URL).
+- Sem cliente conectado, o quadro nem é codificado. Um cliente lento perde quadros: enquanto o envio anterior a ele não terminou, os novos quadros não são enviados a ele, e os outros clientes não esperam.
 - Resposta a `get_config`, só para quem pediu: `{"type": "config", ...campos do config.json}`.
 - Resposta a `capturar`, só para quem pediu: `{"type": "captura_manual", "ok", "arquivo", "erro"}` (`erro`: sem quadro recente da câmera, ou fila de gravação cheia).
 
