@@ -7,6 +7,10 @@ O disparo é por objeto (T15): o YOLO roda com rastreamento (ByteTrack), cada
 caixa traz o ID da trilha, e DisparosPorTrilha dispara o servo uma vez por
 trilha, quando o centro dela está na faixa de acionamento ou a atravessou
 desde o quadro anterior, com o material votado ao longo da trilha.
+
+Cada trilha que termina (esquecida ou com a câmera fechada) vira
+um registro em `encerradas` (registro_da_trilha), com a decisão tomada sobre
+ela; o backend o grava no registro de execução (registro.py).
 """
 
 # Trilha não vista há mais que isto é esquecida (s)
@@ -168,14 +172,23 @@ class DisparosPorTrilha:
     def __init__(self):
         self.trilhas = {}
         self.perdidas_ocupado = []  # IDs esquecidos que cruzaram a faixa com o servo ocupado
+        self.encerradas = []  # registros das trilhas terminadas (registro_da_trilha), a gravar
 
-    def reiniciar(self):
+    def reiniciar(self, agora):
         """Câmera reaberta: o rastreador recomeça os IDs."""
-        self.trilhas.clear()
+        self.encerrar_todas(agora)
+
+    def encerrar_todas(self, agora):
+        """Termina todas as trilhas (câmera fechada), registrando cada uma."""
+        for id_trilha in list(self.trilhas):
+            self._encerrar(id_trilha, agora)
 
     def _nova(self, id_trilha, bbox, agora):
         trilha = {"votos": {}, "disparada": False, "cy": None, "caixa": bbox,
-                  "visto": agora, "cruzou_ocupado": False, "avisada": False, "herdou": None}
+                  "visto": agora, "cruzou_ocupado": False, "avisada": False, "herdou": None,
+                  # Para o registro: classes (soma das confianças), quadros, disparo
+                  "inicio": agora, "quadros": 0, "classes": {}, "conf_soma": 0.0,
+                  "conf_max": 0.0, "cruzou": False, "disparo": None}
         # Mesmo objeto com ID novo: herda o disparo da trilha que sumiu
         for id_antigo, antiga in self.trilhas.items():
             if (antiga["disparada"] and antiga["visto"] < agora
@@ -201,6 +214,10 @@ class DisparosPorTrilha:
             x1, y1, x2, y2 = det['bbox']
             trilha = self.trilhas.get(id_trilha) or self._nova(id_trilha, det['bbox'], agora)
             trilha["votos"][det['material']] = trilha["votos"].get(det['material'], 0.0) + det['confidence']
+            trilha["classes"][det['class']] = trilha["classes"].get(det['class'], 0.0) + det['confidence']
+            trilha["quadros"] += 1
+            trilha["conf_soma"] += det['confidence']
+            trilha["conf_max"] = max(trilha["conf_max"], det['confidence'])
             cy = (y1 + y2) / 2.0 / altura
             # Depois de cruzar com o servo ocupado, só dispara ainda dentro da
             # faixa (não pelo intervalo desde o quadro anterior, que já a tocava)
@@ -213,6 +230,7 @@ class DisparosPorTrilha:
                 self.perdidas_ocupado.append(id_trilha)
             if not cruzou or trilha["disparada"]:
                 continue
+            trilha["cruzou"] = True
             material = material_votado(trilha["votos"])
             angulo = config['class_to_angle'].get(material) if material else None
             if angulo is None:
@@ -223,11 +241,61 @@ class DisparosPorTrilha:
             trilha["disparada"] = True
             disparo = {"id": id_trilha, "material": material, "angulo": angulo,
                        "votos": dict(trilha["votos"])}
+            trilha["disparo"] = {"instante": agora, "material": material, "angulo": angulo}
         self._esquecer(agora)
         return disparo
 
     def _esquecer(self, agora):
         for id_trilha in [i for i, t in self.trilhas.items() if agora - t["visto"] > ESQUECER_TRILHA_S]:
-            trilha = self.trilhas.pop(id_trilha)
-            if trilha["cruzou_ocupado"] and not trilha["disparada"] and not trilha["avisada"]:
-                self.perdidas_ocupado.append(id_trilha)
+            self._encerrar(id_trilha, agora)
+
+    def _encerrar(self, id_trilha, agora):
+        trilha = self.trilhas.pop(id_trilha)
+        if trilha["cruzou_ocupado"] and not trilha["disparada"] and not trilha["avisada"]:
+            self.perdidas_ocupado.append(id_trilha)
+        self.encerradas.append(registro_da_trilha(id_trilha, trilha))
+
+
+def decisao_da_trilha(trilha):
+    """
+    O que foi decidido sobre a trilha:
+    - disparou: o servo foi acionado para ela;
+    - reidentificada: ID novo do mesmo objeto, que herdou o disparo de outra trilha;
+    - perdida_servo_ocupado: cruzou a faixa com o servo ocupado e não foi separada;
+    - sem_material: cruzou a faixa, mas o material votado é other ou não tem ângulo;
+    - nao_cruzou: não chegou à faixa (sumiu antes, ou foi vista só fora dela).
+    """
+    if trilha["disparo"] is not None:
+        return "disparou"
+    if trilha["herdou"] is not None:
+        return "reidentificada"
+    if trilha["cruzou_ocupado"]:
+        return "perdida_servo_ocupado"
+    if trilha["cruzou"]:
+        return "sem_material"
+    return "nao_cruzou"
+
+
+def registro_da_trilha(id_trilha, trilha):
+    """
+    Registro de uma trilha terminada: id, classe e material votados (soma das
+    confianças, como no disparo), confiança média e máxima, instantes (s desde
+    a época, os de time.time()), decisão e, se disparou, material e ângulo enviados.
+    """
+    classe = max(trilha["classes"], key=trilha["classes"].get) if trilha["classes"] else None
+    quadros = trilha["quadros"]
+    return {
+        "id": id_trilha,
+        "classe": classe,
+        "material": material_votado(trilha["votos"]) or OTHER,
+        "confianca_media": round(trilha["conf_soma"] / quadros, 4) if quadros else None,
+        "confianca_max": round(trilha["conf_max"], 4),
+        "quadros": quadros,
+        "inicio": trilha["inicio"],
+        "fim": trilha["visto"],
+        "decisao": decisao_da_trilha(trilha),
+        "disparo": trilha["disparo"],
+        "herdou": trilha["herdou"],
+        "classes": {c: round(v, 4) for c, v in trilha["classes"].items()},
+        "votos": {m: round(v, 4) for m, v in trilha["votos"].items()},
+    }

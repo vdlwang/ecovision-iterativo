@@ -251,7 +251,7 @@ def test_id_novo_longe_ou_tarde_nao_herda():
 def test_reiniciar_esquece_as_trilhas():
     disparos = DisparosPorTrilha()
     passar(disparos, descendo())
-    disparos.reiniciar()
+    disparos.reiniciar(50.0)
     # Câmera reaberta: o rastreador recomeça os IDs, e o ID 1 é outro objeto
     assert len(passar(disparos, descendo(), t0=100.0)) == 1
 
@@ -260,3 +260,75 @@ def test_iou():
     assert iou([0, 0, 10, 10], [0, 0, 10, 10]) == 1.0
     assert iou([0, 0, 10, 10], [20, 20, 30, 30]) == 0.0
     assert iou([0, 0, 10, 10], [5, 0, 15, 10]) == pytest.approx(1 / 3)
+
+
+# ==== Registro das trilhas (registro de execução) ====
+
+def encerrar(disparos, agora=1000.0):
+    disparos.encerrar_todas(agora)
+    return {r["id"]: r for r in disparos.encerradas}
+
+
+def test_registro_da_trilha_que_disparou():
+    disparos = DisparosPorTrilha()
+    quadros = [[{**d, "class": c} for d in q]
+               for q, c in zip(descendo(), ["drink can"] * 3 + ["clear plastic bottle"] * 14)]
+    passar(disparos, quadros)
+    r = encerrar(disparos)[1]
+    assert r["decisao"] == "disparou"
+    assert r["classe"] == "clear plastic bottle" and r["material"] == "plastic"
+    assert r["quadros"] == 17 and r["confianca_media"] == 0.9 and r["confianca_max"] == 0.9
+    assert r["inicio"] == 0.0 and r["fim"] == pytest.approx(1.6)
+    assert r["disparo"]["material"] == "plastic" and r["disparo"]["angulo"] == 50
+    assert r["disparo"]["instante"] == pytest.approx(0.7)  # entrou na faixa (0.45) no quadro 7
+    assert set(r["classes"]) == {"drink can", "clear plastic bottle"}
+
+
+def test_registro_esquecida_sai_sem_encerrar_todas():
+    disparos = DisparosPorTrilha()
+    passar(disparos, descendo())
+    disparos.quadro([], ALTURA, CONFIG, 1.6 + ESQUECER_TRILHA_S + 0.1, False)
+    assert [r["id"] for r in disparos.encerradas] == [1] and disparos.trilhas == {}
+
+
+def test_registro_nao_cruzou():
+    disparos = DisparosPorTrilha()
+    passar(disparos, descendo(ate=0.3, passos=5))
+    r = encerrar(disparos)[1]
+    assert r["decisao"] == "nao_cruzou" and r["disparo"] is None
+
+
+def test_registro_sem_material():
+    disparos = DisparosPorTrilha()
+    passar(disparos, descendo("other"))
+    r = encerrar(disparos)[1]
+    assert r["decisao"] == "sem_material" and r["material"] == "other"
+
+
+def test_registro_perdida_com_o_servo_ocupado():
+    disparos = DisparosPorTrilha()
+    passar(disparos, descendo(), ocupado=True)
+    assert encerrar(disparos)[1]["decisao"] == "perdida_servo_ocupado"
+
+
+def test_registro_ocupado_e_depois_disparou():
+    disparos = DisparosPorTrilha()
+    passar(disparos, [[deteccao(cy_norm=0.47)]], ocupado=True)
+    passar(disparos, [[deteccao(cy_norm=0.5)]], t0=0.1)
+    assert encerrar(disparos)[1]["decisao"] == "disparou"
+
+
+def test_registro_reidentificada():
+    disparos = DisparosPorTrilha()
+    passar(disparos, [[deteccao(cy_norm=0.48)], [deteccao(cy_norm=0.5)]])
+    disparos.quadro([deteccao(cy_norm=0.52, id_trilha=2)], ALTURA, CONFIG, 0.3, False)
+    r = encerrar(disparos)
+    assert r[1]["decisao"] == "disparou"
+    assert r[2]["decisao"] == "reidentificada" and r[2]["herdou"] == 1
+
+
+def test_reiniciar_registra_as_trilhas_abertas():
+    disparos = DisparosPorTrilha()
+    passar(disparos, descendo(ate=0.3, passos=5))
+    disparos.reiniciar(10.0)
+    assert disparos.trilhas == {} and len(disparos.encerradas) == 1

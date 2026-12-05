@@ -19,5 +19,8 @@ anotacoes/
 # Quadros gravados pela captura do backend (T4)
 backend/capturas/
 
+# Registros de execução do backend (uma linha por objeto rastreado)
+backend/registros/
+
 # Pesos oficiais da Ultralytics (COCO), baixados pelo anotacao/treinar.py
 yolo_models/coco/

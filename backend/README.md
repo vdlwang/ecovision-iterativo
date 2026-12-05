@@ -21,7 +21,7 @@ O WebSocket escuta em `ws://localhost:8765`. Se a porta serial não abrir, o bac
 
 ### Logs
 
-O backend registra com `logging` no terminal, no formato `hora nível [thread] mensagem` (threads `MainThread`, `yolo`, `camera`, `serial` e, com a captura, `captura`). Em INFO, o padrão, saem a inicialização, as conexões de clientes, cada disparo (`Disparando: classe → material → ângulo`), as linhas que o ESP32 envia e as mudanças de configuração. Falhas de serial e de câmera saem em WARNING/ERROR. Para ver também cada comando enviado ao ESP32 (`→ ESP32: ...`) e as detecções de cada quadro:
+O backend registra com `logging` no terminal, no formato `hora nível [thread] mensagem` (threads `MainThread`, `yolo`, `camera`, `serial` e, com a captura, `captura`). Em INFO, o padrão, saem a inicialização, as conexões de clientes, cada disparo (`Disparando: #id → material → ângulo (votos: ...)`), as linhas que o ESP32 envia e as mudanças de configuração. Falhas de serial e de câmera saem em WARNING/ERROR. Para ver também cada comando enviado ao ESP32 (`→ ESP32: ...`) e as detecções de cada quadro:
 
 ```bash
 python ecovision_local_modf.py --debug=true
@@ -31,6 +31,42 @@ python ecovision_local_modf.py --debug=true
 `--debug` sozinho equivale a `--debug=true`; o padrão é `false`. Um valor que não seja verdadeiro/falso (`true`/`false`, `1`/`0`, `sim`/`não`) faz o backend sair com erro de uso.
 
 As bibliotecas (websockets etc.) só aparecem a partir de WARNING.
+
+O log do terminal não é gravado em arquivo; o que fica é o registro de execução, abaixo.
+
+### Registro de execução
+
+Cada execução grava `backend/registros/<horário UTC de início>.jsonl` (fora do git; `registro.py`), uma linha JSON por evento, todas com `horario` (ISO 8601 em UTC, com milissegundos) e `evento`:
+
+| `evento` | Quando | Campos |
+|---|---|---|
+| `inicio` | partida | `confidence`, `roi_y_min`, `roi_y_max`, `class_to_angle`, `servo_actuation_seconds`, `camera_index`, `serial_port`, `rastreador` |
+| `modelo` | modelo carregado | `model_path` (como no config), `arquivo` (resolvido), `sha256`, `bytes`, `modificado`, e do checkpoint `date`, `version` (Ultralytics), `epoch`, quando há; `num_classes` |
+| `camera` | câmera (re)aberta | `camera_index`. Os IDs das trilhas recomeçam depois desta linha |
+| `trilha` | um objeto rastreado terminou | abaixo |
+| `confianca` | limiar mudado pelo Monitor | `confidence` |
+
+O `sha256` é o que identifica a versão do modelo: o nome `best.pt` se repete entre fine-tunings.
+
+Uma linha `trilha` por objeto, quando a trilha é esquecida (5 s sem ser vista, então o `horario` da linha é o `fim`, e as linhas podem sair fora de ordem em relação às outras) ou quando a câmera é fechada:
+
+- `id`: ID da trilha do rastreador (o `#id` do Monitor e do log);
+- `classe`: classe TACO com a maior soma de confiança na trilha; `classes` traz a soma de cada uma;
+- `material`: o votado (soma das confianças por material, sem `other`; `other` se só houve `other`); `votos` traz as somas;
+- `confianca_media`, `confianca_max`, `quadros`: das detecções da trilha (acima do limiar);
+- `inicio`, `fim`: primeiro e último quadro em que foi vista;
+- `decisao`:
+  - `disparou`: o servo foi acionado para ela; `disparo` traz `instante`, `material` e `angulo` enviados;
+  - `reidentificada`: ID novo de um objeto já disparado (`herdou` é o ID antigo);
+  - `perdida_servo_ocupado`: cruzou a faixa com o servo ocupado e não foi separada;
+  - `sem_material`: cruzou a faixa, mas o material votado é `other` ou não tem ângulo;
+  - `nao_cruzou`: não chegou à faixa.
+
+Detecções sem ID de trilha não entram. Com Ctrl+C, as trilhas ainda abertas não são gravadas (a thread do YOLO morre antes). Por exemplo, para contar as decisões de uma execução:
+
+```bash
+jq -r 'select(.evento=="trilha") | .decisao' registros/20261205T130405Z.jsonl | sort | uniq -c
+```
 
 ## `config.json`
 

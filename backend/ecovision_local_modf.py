@@ -22,6 +22,7 @@ from motor import EstadoMotor
 from captura import Capturador, PADROES_CAPTURA, completar_config
 from camera import LeitorCamera, PADROES_CAMERA, ESPERA_QUADRO_S, descrever
 from camera import completar_config as completar_camera
+from registro import RegistroExecucao, info_modelo
 
 # ==== Logging ====
 # INFO por padrão; --debug=true mostra também cada comando enviado ao
@@ -37,6 +38,8 @@ log.setLevel(logging.INFO)  # main() troca para DEBUG com --debug=true
 # ==== Configuração ====
 BACKEND_DIR = Path(__file__).parent
 CONFIG_FILE = BACKEND_DIR / "config.json"
+# Registro de execução: um JSONL por execução, uma linha por objeto rastreado (registro.py)
+PASTA_REGISTROS = BACKEND_DIR / "registros"
 
 # Espera antes de reabrir a câmera depois de uma falha (em segundos)
 CAMERA_RETRY_SECONDS = 5
@@ -129,6 +132,8 @@ SERVER_LOOP: asyncio.AbstractEventLoop | None = None
 # Captura de quadros para a anotação (T4): sempre existe, para a captura
 # manual; a automática começa como --capturar/captura.ativa e muda pelo Monitor
 capturador: Capturador | None = None
+# Registro de execução (registro.py): criado em __main__
+registro: RegistroExecucao | None = None
 
 # ==== Serial (ESP32) ====
 # A thread do YOLO (ângulos) e o handler do WebSocket (motor, teste de ângulo)
@@ -229,6 +234,8 @@ async def websocket_handler(websocket):
                     if 'confidence' in data:
                         config['confidence'] = data['confidence']
                         log.info("Confiança atualizada: %s", config['confidence'])
+                        if registro is not None:
+                            registro.evento("confianca", time.time(), confidence=config['confidence'])
                 
                 # Envia a configuração atual (os painéis pedem ao conectar)
                 elif data.get('type') == 'get_config':
@@ -391,6 +398,12 @@ def process_yolo_stream():
     if not model_path.is_absolute():
         model_path = BACKEND_DIR / model_path
     model = YOLO(str(model_path))
+    if registro is not None:
+        try:
+            registro.evento("modelo", time.time(), **info_modelo(
+                config['model_path'], model_path, getattr(model, 'ckpt', None), model.names))
+        except Exception:
+            log.exception("Registro de execução: erro ao ler a versão do modelo")
 
     # Se a câmera não abre ou o stream cai (URL errada, Wi-Fi), tenta de novo
     # em vez de deixar a thread morrer com o servidor no ar e sem vídeo
@@ -411,6 +424,8 @@ def run_yolo_stream(model):
     log.info(descrever(leitor.relatorio))
     if capturador is not None:
         capturador.camera_aberta(leitor.relatorio)
+    if registro is not None:
+        registro.evento("camera", time.time(), camera_index=str(config['camera_index']))
     state.leitor = leitor
     try:
         laco_yolo(model, leitor)
@@ -423,6 +438,23 @@ def laco_yolo(model, leitor):
     imgsz = config['camera']['imgsz']
     # Câmera (re)aberta: trilhas e IDs recomeçam (persist=False no primeiro quadro)
     disparos = DisparosPorTrilha()
+    try:
+        laco_yolo_trilhas(model, leitor, imgsz, disparos)
+    finally:
+        # Câmera fechada: as trilhas abertas também vão ao registro (no Ctrl+C a
+        # thread daemon morre antes, e as trilhas ainda abertas não são gravadas)
+        disparos.encerrar_todas(time.time())
+        gravar_trilhas(disparos)
+
+def gravar_trilhas(disparos):
+    """Grava no registro de execução as trilhas que terminaram."""
+    while disparos.encerradas:
+        encerrada = disparos.encerradas.pop(0)
+        if registro is not None:
+            registro.trilha(encerrada)
+
+def laco_yolo_trilhas(model, leitor, imgsz, disparos):
+    """O laço de laco_yolo, até a leitura da câmera terminar"""
     persistir = False
     frame_count = 0
     # FPS medido em janelas de 1 s (a média desde o início escondia quedas)
@@ -481,6 +513,7 @@ def laco_yolo(model, leitor):
         while disparos.perdidas_ocupado:
             log.warning("Objeto #%d cruzou a faixa com o servo ocupado e não foi separado",
                         disparos.perdidas_ocupado.pop(0))
+        gravar_trilhas(disparos)
 
         state.current_detections = detections
         state.ultimo_quadro = (frame, detections, time.monotonic())
@@ -606,6 +639,11 @@ if __name__ == "__main__":
     if args.debug:
         log.setLevel(logging.DEBUG)
     capturador = iniciar_captura(args.capturar)
+    registro = RegistroExecucao(PASTA_REGISTROS)
+    registro.evento("inicio", time.time(), **{k: config[k] for k in (
+        "confidence", "roi_y_min", "roi_y_max", "class_to_angle", "servo_actuation_seconds",
+        "camera_index", "serial_port")}, rastreador=RASTREADOR)
+    log.info("Registro de execução: %s", registro.arquivo)
     try:
         asyncio.run(main())
     except KeyboardInterrupt:
