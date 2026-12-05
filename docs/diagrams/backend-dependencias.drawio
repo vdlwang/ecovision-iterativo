@@ -1,21 +1,21 @@
 <mxfile host="app.diagrams.net">
   <diagram id="backend-dependencias" name="Dependências do backend">
-    <mxGraphModel dx="1100" dy="620" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1100" pageHeight="620" math="0" shadow="0">
+    <mxGraphModel dx="760" dy="540" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="760" pageHeight="540" math="0" shadow="0">
       <root>
         <mxCell id="0"/>
         <mxCell id="1" parent="0"/>
 
-        <mxCell id="title" value="Backend: o script e suas dependências" style="text;html=1;align=left;verticalAlign=middle;fontSize=18;fontStyle=1;" vertex="1" parent="1">
+        <mxCell id="title" value="Backend: o script e seus módulos" style="text;html=1;align=left;verticalAlign=middle;fontSize=18;fontStyle=1;" vertex="1" parent="1">
           <mxGeometry x="40" y="15" width="500" height="30" as="geometry"/>
         </mxCell>
 
         <!-- Script principal -->
         <mxCell id="main" value="&lt;b&gt;ecovision_local_modf.py&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size: 11px;&quot;&gt;backend oficial (run.sh / run.bat)&lt;br&gt;threads camera, yolo, serial&lt;br&gt;+ servidor WebSocket&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=13;" vertex="1" parent="1">
-          <mxGeometry x="440" y="230" width="240" height="100" as="geometry"/>
+          <mxGeometry x="460" y="230" width="240" height="100" as="geometry"/>
         </mxCell>
 
         <!-- Módulos locais (backend/) -->
-        <mxCell id="lblMods" value="Módulos do backend/ (importados)" style="text;html=1;align=left;verticalAlign=middle;fontSize=12;fontStyle=1;fontColor=#3b6d11;" vertex="1" parent="1">
+        <mxCell id="lblMods" value="Módulos de backend/" style="text;html=1;align=left;verticalAlign=middle;fontSize=12;fontStyle=1;fontColor=#3b6d11;" vertex="1" parent="1">
           <mxGeometry x="40" y="55" width="280" height="20" as="geometry"/>
         </mxCell>
         <mxCell id="mdet" value="&lt;b&gt;deteccao.py&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size: 10px;&quot;&gt;classe TACO → material, disparo por objeto&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
@@ -24,45 +24,14 @@
         <mxCell id="mmotor" value="&lt;b&gt;motor.py&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size: 10px;&quot;&gt;estado do motor da esteira&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
           <mxGeometry x="40" y="160" width="280" height="60" as="geometry"/>
         </mxCell>
-        <mxCell id="mcamera" value="&lt;b&gt;camera.py&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size: 10px;&quot;&gt;abre e ajusta a câmera (usa OpenCV)&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+        <mxCell id="mcamera" value="&lt;b&gt;camera.py&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size: 10px;&quot;&gt;abre a câmera e aplica foco, exposição, ganho&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
           <mxGeometry x="40" y="240" width="280" height="60" as="geometry"/>
         </mxCell>
-        <mxCell id="mcap" value="&lt;b&gt;captura.py&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size: 10px;&quot;&gt;grava quadros para anotação (usa OpenCV, Pillow, NumPy)&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+        <mxCell id="mcap" value="&lt;b&gt;captura.py&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size: 10px;&quot;&gt;escolhe e grava quadros para a anotação&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
           <mxGeometry x="40" y="320" width="280" height="60" as="geometry"/>
         </mxCell>
         <mxCell id="mreg" value="&lt;b&gt;registro.py&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size: 10px;&quot;&gt;registro de execução por objeto&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
           <mxGeometry x="40" y="400" width="280" height="60" as="geometry"/>
-        </mxCell>
-
-        <!-- Bibliotecas externas -->
-        <mxCell id="lblLibs" value="Bibliotecas (requirements.txt)" style="text;html=1;align=left;verticalAlign=middle;fontSize=12;fontStyle=1;fontColor=#333333;" vertex="1" parent="1">
-          <mxGeometry x="800" y="110" width="260" height="20" as="geometry"/>
-        </mxCell>
-        <mxCell id="lyolo" value="&lt;b&gt;ultralytics&lt;/b&gt; (YOLO, ByteTrack)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;" vertex="1" parent="1">
-          <mxGeometry x="800" y="140" width="240" height="45" as="geometry"/>
-        </mxCell>
-        <mxCell id="lserial" value="&lt;b&gt;pyserial&lt;/b&gt; (ESP32)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;" vertex="1" parent="1">
-          <mxGeometry x="800" y="205" width="240" height="45" as="geometry"/>
-        </mxCell>
-        <mxCell id="lcv" value="&lt;b&gt;opencv-python&lt;/b&gt; (JPEG dos quadros)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;" vertex="1" parent="1">
-          <mxGeometry x="800" y="270" width="240" height="45" as="geometry"/>
-        </mxCell>
-        <mxCell id="lws" value="&lt;b&gt;websockets&lt;/b&gt; (frontend)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;" vertex="1" parent="1">
-          <mxGeometry x="800" y="335" width="240" height="45" as="geometry"/>
-        </mxCell>
-
-        <!-- Arquivos -->
-        <mxCell id="fcfg" value="config.json&lt;br&gt;&lt;font style=&quot;font-size: 10px;&quot;&gt;lê e grava&lt;/font&gt;" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=8;fillColor=#ffe6cc;strokeColor=#d79b00;" vertex="1" parent="1">
-          <mxGeometry x="330" y="480" width="140" height="65" as="geometry"/>
-        </mxCell>
-        <mxCell id="fpt" value="yolo_models/taco/best.pt&lt;br&gt;&lt;font style=&quot;font-size: 10px;&quot;&gt;lê (model_path)&lt;/font&gt;" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=8;fillColor=#ffe6cc;strokeColor=#d79b00;" vertex="1" parent="1">
-          <mxGeometry x="490" y="480" width="140" height="65" as="geometry"/>
-        </mxCell>
-        <mxCell id="fcap" value="capturas/&lt;br&gt;&lt;font style=&quot;font-size: 10px;&quot;&gt;grava (captura.py)&lt;/font&gt;" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=8;fillColor=#ffe6cc;strokeColor=#d79b00;" vertex="1" parent="1">
-          <mxGeometry x="650" y="480" width="140" height="65" as="geometry"/>
-        </mxCell>
-        <mxCell id="freg" value="registros/&lt;br&gt;&lt;font style=&quot;font-size: 10px;&quot;&gt;grava (registro.py)&lt;/font&gt;" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=8;fillColor=#ffe6cc;strokeColor=#d79b00;" vertex="1" parent="1">
-          <mxGeometry x="810" y="480" width="140" height="65" as="geometry"/>
         </mxCell>
 
         <!-- Arestas: módulos → script -->
@@ -77,8 +46,8 @@
         <mxCell id="e_motor" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;exitX=1;exitY=0.5;entryX=0;entryY=0.3;" edge="1" parent="1" source="mmotor" target="main">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
-              <mxPoint x="390" y="190"/>
-              <mxPoint x="390" y="260"/>
+              <mxPoint x="380" y="190"/>
+              <mxPoint x="380" y="260"/>
             </Array>
           </mxGeometry>
         </mxCell>
@@ -88,8 +57,8 @@
         <mxCell id="e_cap" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;exitX=1;exitY=0.5;entryX=0;entryY=0.7;" edge="1" parent="1" source="mcap" target="main">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
-              <mxPoint x="390" y="350"/>
-              <mxPoint x="390" y="300"/>
+              <mxPoint x="380" y="350"/>
+              <mxPoint x="380" y="300"/>
             </Array>
           </mxGeometry>
         </mxCell>
@@ -102,79 +71,15 @@
           </mxGeometry>
         </mxCell>
 
-        <!-- Arestas: bibliotecas → script -->
-        <mxCell id="e_yolo" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;exitX=0;exitY=0.5;entryX=1;entryY=0.15;" edge="1" parent="1" source="lyolo" target="main">
-          <mxGeometry relative="1" as="geometry">
-            <Array as="points">
-              <mxPoint x="750" y="162"/>
-              <mxPoint x="750" y="245"/>
-            </Array>
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="e_serial" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;exitX=0;exitY=0.5;entryX=1;entryY=0.38;" edge="1" parent="1" source="lserial" target="main">
-          <mxGeometry relative="1" as="geometry">
-            <Array as="points">
-              <mxPoint x="770" y="227"/>
-              <mxPoint x="770" y="268"/>
-            </Array>
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="e_cv" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;exitX=0;exitY=0.5;entryX=1;entryY=0.623;" edge="1" parent="1" source="lcv" target="main">
-          <mxGeometry relative="1" as="geometry"/>
-        </mxCell>
-        <mxCell id="e_ws" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;exitX=0;exitY=0.5;entryX=1;entryY=0.85;" edge="1" parent="1" source="lws" target="main">
-          <mxGeometry relative="1" as="geometry">
-            <Array as="points">
-              <mxPoint x="760" y="357"/>
-              <mxPoint x="760" y="315"/>
-            </Array>
-          </mxGeometry>
-        </mxCell>
-
-        <!-- Arestas: script ↔ arquivos -->
-        <mxCell id="e_fcfg" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;startArrow=block;endArrow=block;exitX=0.15;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="main" target="fcfg">
-          <mxGeometry relative="1" as="geometry">
-            <Array as="points">
-              <mxPoint x="476" y="455"/>
-              <mxPoint x="400" y="455"/>
-            </Array>
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="e_fpt" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;exitX=0.5;exitY=0;entryX=0.5;entryY=1;" edge="1" parent="1" source="fpt" target="main">
-          <mxGeometry relative="1" as="geometry"/>
-        </mxCell>
-        <mxCell id="e_fcap" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;exitX=0.75;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="main" target="fcap">
-          <mxGeometry relative="1" as="geometry">
-            <Array as="points">
-              <mxPoint x="620" y="430"/>
-              <mxPoint x="720" y="430"/>
-            </Array>
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="e_freg" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;exitX=0.92;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="main" target="freg">
-          <mxGeometry relative="1" as="geometry">
-            <Array as="points">
-              <mxPoint x="661" y="400"/>
-              <mxPoint x="880" y="400"/>
-            </Array>
-          </mxGeometry>
-        </mxCell>
-
         <!-- Legenda -->
-        <mxCell id="leg0" value="Seta para o script: importado ou lido; do script: gravado" style="text;html=1;align=left;verticalAlign=middle;fontSize=11;fontColor=#333333;" vertex="1" parent="1">
-          <mxGeometry x="40" y="480" width="280" height="20" as="geometry"/>
+        <mxCell id="leg0" value="A seta aponta para quem importa o módulo" style="text;html=1;align=left;verticalAlign=middle;fontSize=11;fontColor=#333333;" vertex="1" parent="1">
+          <mxGeometry x="460" y="400" width="260" height="20" as="geometry"/>
         </mxCell>
         <mxCell id="leg1" value="script" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=10;" vertex="1" parent="1">
-          <mxGeometry x="40" y="510" width="100" height="24" as="geometry"/>
+          <mxGeometry x="460" y="430" width="100" height="24" as="geometry"/>
         </mxCell>
         <mxCell id="leg2" value="módulo local" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=10;" vertex="1" parent="1">
-          <mxGeometry x="150" y="510" width="100" height="24" as="geometry"/>
-        </mxCell>
-        <mxCell id="leg3" value="biblioteca" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;fontSize=10;" vertex="1" parent="1">
-          <mxGeometry x="40" y="545" width="100" height="24" as="geometry"/>
-        </mxCell>
-        <mxCell id="leg4" value="arquivo" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=10;" vertex="1" parent="1">
-          <mxGeometry x="150" y="545" width="100" height="24" as="geometry"/>
+          <mxGeometry x="570" y="430" width="100" height="24" as="geometry"/>
         </mxCell>
       </root>
     </mxGraphModel>
