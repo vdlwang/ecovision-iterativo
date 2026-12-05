@@ -1,0 +1,75 @@
+<mxfile host="app.diagrams.net">
+  <diagram id="backend-concorrencia-refatoracao" name="Threads do backend após a refatoração">
+    <mxGraphModel dx="1980" dy="876" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1080" pageHeight="660" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="cfg" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=14;" value="&lt;font style=&quot;font-size: 16px;&quot;&gt;&lt;b&gt;config.json&lt;/b&gt;&lt;/font&gt;" vertex="1">
+          <mxGeometry height="80" width="120" x="80" y="80" as="geometry" />
+        </mxCell>
+        <mxCell id="main" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fontSize=14;" value="&lt;font style=&quot;font-size: 16px;&quot;&gt;&lt;b&gt;MainThread: loop asyncio&lt;/b&gt;&lt;/font&gt;&lt;br&gt;&lt;div&gt;servidor WebSocket:&amp;nbsp;&lt;/div&gt;&lt;div&gt;recebe comandos do Monitor e envia os quadros&lt;/div&gt;" vertex="1">
+          <mxGeometry height="80" width="240" x="80" y="240" as="geometry" />
+        </mxCell>
+        <mxCell id="yolo" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=14;" value="&lt;font style=&quot;font-size: 16px;&quot;&gt;&lt;b&gt;thread yolo&lt;/b&gt;&lt;/font&gt;&lt;br&gt;abre a serial; lê a câmera pelo Ultralytics; detecção e disparo do servo" vertex="1">
+          <mxGeometry height="80" width="240" x="440" y="240" as="geometry" />
+        </mxCell>
+        <mxCell id="porta" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=14;" value="&lt;font style=&quot;font-size: 16px;&quot;&gt;&lt;b&gt;Porta serial (ESP32)&lt;/b&gt;&lt;/font&gt;&lt;br&gt;escrita com serial_lock" vertex="1">
+          <mxGeometry height="50" width="240" x="440" y="430" as="geometry" />
+        </mxCell>
+        <mxCell id="serial" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=14;" value="&lt;font style=&quot;font-size: 16px;&quot;&gt;&lt;b&gt;thread serial&lt;/b&gt;&lt;/font&gt;&lt;br&gt;iniciada pela thread yolo; lê o que o ESP32 envia, sem reconexão" vertex="1">
+          <mxGeometry height="70" width="240" x="800" y="420" as="geometry" />
+        </mxCell>
+        <mxCell id="e_yolo_main" edge="1" parent="1" source="yolo" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;fontSize=14;labelBackgroundColor=#ffffff;exitX=0;exitY=0.5;entryX=1;entryY=0.5;dashed=1;strokeWidth=2;fontColor=default;entryDx=0;entryDy=0;textShadow=0;" target="main" value="&lt;div&gt;&lt;b&gt;quadro&lt;/b&gt;&lt;/div&gt;&lt;div&gt;&lt;b&gt;&amp;nbsp;+ detecções&lt;/b&gt;&lt;/div&gt;">
+          <mxGeometry relative="1" y="-30" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e_yolo_porta" edge="1" parent="1" source="yolo" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;fontSize=14;labelBackgroundColor=none;exitX=0.5;exitY=1;entryX=0.5;entryY=0;strokeColor=#b85450;fontColor=default;fillColor=#f8cecc;fontStyle=1;strokeWidth=2;" target="porta" value="ângulo; MOTOR ON na partida">
+          <mxGeometry relative="1" x="0.6364" y="40" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e_main_porta" edge="1" parent="1" source="main" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;fontSize=14;labelBackgroundColor=none;exitX=0.25;exitY=1;entryX=0;entryY=0.5;strokeColor=#b85450;fontColor=default;exitDx=0;exitDy=0;fillColor=#f8cecc;fontStyle=1;strokeWidth=2;" target="porta" value="motor e ângulos de teste">
+          <mxGeometry relative="1" x="0.2644" y="15" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e_serial_porta" edge="1" parent="1" source="serial" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;fontSize=14;labelBackgroundColor=none;exitX=0;exitY=0.5;entryX=1;entryY=0.5;startArrow=block;strokeColor=#b85450;fontColor=default;fillColor=#f8cecc;fontStyle=1;endFill=0;strokeWidth=2;" target="porta" value="&lt;div&gt;lê&lt;/div&gt;">
+          <mxGeometry relative="1" y="-15" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e_main_cfg" edge="1" parent="1" source="main" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;fontSize=14;labelBackgroundColor=none;exitX=0.25;exitY=0;entryX=0.5;entryY=1;strokeColor=#b85450;fontColor=default;exitDx=0;exitDy=0;fillColor=#f8cecc;fontStyle=1;strokeWidth=2;" target="cfg" value="Salvar">
+          <mxGeometry relative="1" y="-30" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="L1" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=14;fontStyle=1" value="thread" vertex="1">
+          <mxGeometry height="24" width="110" x="720" y="40" as="geometry" />
+        </mxCell>
+        <mxCell id="L2" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fontSize=14;fontStyle=1;" value="loop asyncio" vertex="1">
+          <mxGeometry height="24" width="120" x="840" y="40" as="geometry" />
+        </mxCell>
+        <mxCell id="L3" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=14;fontStyle=1" value="compartilhado" vertex="1">
+          <mxGeometry height="24" width="110" x="720" y="72" as="geometry" />
+        </mxCell>
+        <mxCell id="eL4" edge="1" parent="1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;fontSize=14;labelBackgroundColor=#ffffff;dashed=1;strokeWidth=2;fontColor=default;textShadow=0;fontStyle=1" target="L4t" value="">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="720" y="116" as="sourcePoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="L4t" parent="1" style="text;html=1;align=left;verticalAlign=middle;fontSize=14;fontStyle=1" value="passagem entre threads" vertex="1">
+          <mxGeometry height="20" width="160" x="810" y="106" as="geometry" />
+        </mxCell>
+        <mxCell id="eL5" edge="1" parent="1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;fontSize=14;labelBackgroundColor=#ffffff;strokeColor=#b85450;fontColor=default;textShadow=0;fillColor=#f8cecc;fontStyle=1;strokeWidth=2;" target="L5t" value="">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="720" y="140" as="sourcePoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="L5t" parent="1" style="text;html=1;align=left;verticalAlign=middle;fontSize=14;fontStyle=1" value="uso de recurso compartilhado" vertex="1">
+          <mxGeometry height="20" width="160" x="810" y="130" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
