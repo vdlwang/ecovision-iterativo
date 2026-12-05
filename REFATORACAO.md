@@ -163,7 +163,7 @@ Firmware novo gravado. Backend + frontend rodando, esteira ligada. Acompanhar o 
 
 | # | Passo | Esperado |
 |---|---|---|
-| 10 | Subir o backend | `ESP32: OK MOTOR ON` no log, vindo da thread de leitura; a esteira liga |
+| 10 | Subir o backend e ligar a esteira pelo Monitor (MOTOR ON) | `ESP32: OK MOTOR ON` no log, vindo da thread de leitura; a esteira liga. Desde a mudança do motor desligado na partida, o backend não a liga sozinho |
 | 10 | Passar um objeto pela ROI | `Disparando...` e, logo depois, `ESP32: Servo movido para N graus`; o FPS no Monitor **não** cai no disparo (antes congelava até 1,5 s) |
 | 10 | Passar 3 objetos seguidos e, enquanto o servo trabalha, clicar MOTOR OFF / MOTOR ON | A esteira obedece na hora; cada `OK MOTOR ...` e cada `Servo movido` aparece uma vez, sem `ERR: comando invalido.` (seria sinal de linhas misturadas) |
 | 10 | Monitor: "Testar" em Cancelas várias vezes rápido com a esteira detectando | Nenhum `ERR: comando invalido.`; com mais de 9 ângulos na fila, `ERR: fila do servo cheia.` é o esperado |

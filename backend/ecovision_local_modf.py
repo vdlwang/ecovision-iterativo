@@ -354,11 +354,10 @@ def manter_serial():
     Thread `serial`: abre a porta, registra o que o ESP32 envia e, se a porta
     cai (cabo USB mexido, falha de escrita), tenta reabri-la a cada
     SERIAL_RETRY_SECONDS, como a câmera. Sem porta, o backend segue em modo
-    demonstração enquanto isso. O motor só é ligado na conexão da partida: uma
-    reconexão não religa a esteira (o ESP32 volta do reset com o motor parado,
-    e o backend lê `ESP32 pronto.`).
+    demonstração enquanto isso. O backend não liga o motor: a esteira fica
+    parada até ser ligada pelo Monitor, também depois de uma reconexão (o
+    ESP32 volta do reset com o motor parado, e o backend lê `ESP32 pronto.`).
     """
-    partida = True
     avisou = False
     while not encerrando:
         try:
@@ -370,15 +369,11 @@ def manter_serial():
                 avisou = True
             else:
                 log.debug("Serial ainda indisponível: %s", e)
-            partida = False
             time.sleep(SERIAL_RETRY_SECONDS)
             continue
         avisou = False
         state.serial_port = ser
         log.info("Serial conectada: %s", config['serial_port'])
-        if partida:
-            motor_on(ser)  # liga o motor ao iniciar o backend
-            partida = False
         read_serial_loop(ser)  # volta quando a porta cai
         if encerrando:
             return
