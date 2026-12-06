@@ -2,7 +2,9 @@
 
 O que mudou em relação à versão final do TCC, marcada pela tag `tese-final` (`vitor-scosta/Ecovision@d6f5181`). Para ver o código da tese: `git show tese-final:<caminho>`; para ver o que mudou num arquivo: `git diff tese-final -- <caminho>`. Cada item cita o commit.
 
-**Estado:** as mudanças da refatoração (seções 2 a 5) estão na branch `feature/refactoring-original-code` e foram testadas sem hardware (ESP32 simulado num pty, fotos de `legado/` como câmera). A verificação com ESP32, câmera e interface é feita antes do merge, pelos blocos A a F do `REFATORACAO.md`. O firmware novo precisa ser regravado no ESP32 (`cd firmware && pio run -t upload`).
+**Como ler:** as seções 2 a 5 são a **refatoração** do código da tese: correções, limpeza, padronização e testes, feitas na branch `feature/refactoring-original-code` e incorporadas ao `main` em 2026-11-15 (`c3d8005`, PR #3). Também entram nelas os itens 36 a 40, achados na revisão antes desse merge e corrigidos logo depois. O detalhe de cada item (o problema, onde estava, a decisão tomada e os roteiros de teste com hardware) está no `REFATORACAO.md`, a lista de trabalho da refatoração. A seção 6 é o trabalho posterior, com recursos novos (rastreamento, captura para a anotação, câmera, registro de execução, anotação assistida); a seção 1 é a organização do repositório.
+
+**Estado da refatoração:** testada sem hardware (ESP32 simulado num pty, fotos de `legado/` como câmera). Falta o teste com ESP32 e câmera reais dos itens 9, 10 e 12 (bloco D do `REFATORACAO.md`). O firmware novo precisa ser regravado no ESP32 (`cd firmware && pio run -t upload`).
 
 ## 1. Repositório (2026-10-10 a 2026-10-20)
 
