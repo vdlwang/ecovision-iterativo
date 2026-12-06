@@ -63,7 +63,7 @@ The root `README.md` stays short (overview, install, run, limitations) and links
 
 ## legado/
 
-The thesis's preliminary version, kept as reference (don't develop here), with its own README. The root `PROBLEMAS.md` now keeps only issues outside the code that still apply (fine-tuning data leakage, dataset paths, camera-to-servo geometry, repo size); the original 2026-10-08 analysis of `legado/` and of the thesis text is in `git show 7007a0e:PROBLEMAS.md`. Highlights:
+The thesis's preliminary version, kept as reference (don't develop here), with its own README. The root `PROBLEMAS.md` now keeps only issues outside the code that still apply (fine-tuning metrics optimistic for new objects, dataset paths, camera-to-servo geometry, repo size); the original 2026-10-08 analysis of `legado/` and of the thesis text is in `git show 7007a0e:PROBLEMAS.md`. Highlights:
 
 - `legado/scripts/` (run from inside that dir; relative `../yolo_models` paths): `model_2.py` (webcam → YOLO → serial, stops the belt on each detection), `val.py` (benchmarks yolov8 n/s/m on the 4 scenarios), `infer.py`, `testes_serial.py`. Same serial protocol as the current firmware, but substring class mapping that misses cans and paper.
 - `legado/interface/reciclagem_middleware_v1/`: obsolete Tk middleware + `esp32_cancela.ino` speaking an incompatible `PULSE:<gate>,<ms>` protocol.

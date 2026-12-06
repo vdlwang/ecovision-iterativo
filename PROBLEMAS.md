@@ -10,12 +10,13 @@ Problemas que continuam valendo e que não são bugs do backend, do frontend ou 
 
 ## Modelo e dados
 
-### 🔴 T2. A avaliação do fine-tuning provavelmente tem vazamento de dados
+### 🟡 T2. As métricas de validação do fine-tuning são otimistas para objetos novos
 
-- As fotos da equipe (`legado/database/`) mostram **as mesmas cenas** em 4 condições de captura, tiradas com segundos de diferença (ex.: `45CF 14:18:21`, `0CF 14:18:29`, `0SF 14:18:39`, `45SF 14:18:49`): a mesma disposição de objetos, só com ângulo de câmera (0°/45°) ou flash diferentes.
-- O fine-tuning usou essas ~100 imagens com split aleatório 80/20. Quase certamente a mesma cena aparece no treino e na validação, o que deixa as métricas **otimistas**: precisão ~0,78 e mAP50 ~0,80 na monografia, e mAP50 de 0,995 no checkpoint do `best.pt`, que continuou o treino sobre o mesmo split (veja [`yolo_models/README.md`](yolo_models/README.md)). A validação também tem só ~18-20 imagens.
-- **Correção, se houver retreino:** dividir treino e validação **por cena**, agrupando as 4 fotos da mesma cena, e reavaliar. O script de treino e o split usado não estão no repositório.
-- ❓ O split foi aleatório por imagem no Roboflow? Foi usado `freeze` (a monografia diz que só as camadas finais foram treinadas, mas o Ultralytics treina todas por padrão)?
+- A base de `legado/database/` (95 fotos) são cerca de 24 cenas, cada uma fotografada em 4 condições com segundos de diferença (ex.: `45CF 14:18:21`, `0CF 14:18:29`, `0SF 14:18:39`, `45SF 14:18:49`, pelo horário no nome), mais as 7 do `tcc-teste`, de outros dias (23/03 e 01/05). Nenhum arquivo se repete entre as pastas.
+- Revalidação em 2026-12-06 (Ultralytics `val`, 640 px): o `50ep`, o `97ep` e o `150ep` têm mAP50 de 0,99 nas 88 fotos dos 4 cenários, ou seja, treinaram nelas (ou em quase todas). Se a validação deles tivesse gêmeas quase idênticas das fotos de treino, o mAP50 gravado também seria ~0,99; ele é 0,71–0,80, então **não há indício de vazamento de fotos idênticas ou quase idênticas** para a validação. No `tcc-teste` (7 fotos, ids remapeados para o TACO) dão 0,48–0,56, o que não reproduz exatamente o valor gravado: a validação usada não é conhecida.
+- O que fica: os mesmos objetos se repetem entre as cenas, então as métricas gravadas são otimistas para objetos novos.
+- O `best.pt` continuou o `150ep` com outro `./data.yaml`: tem mAP50 0,76 e recall 0,43 nas 88 fotos (esqueceu parte delas) e 0,56 no `tcc-teste`. Seu 0,995 gravado vem de uma base desconhecida e não pode ser conferido.
+- Consequência para a avaliação atual: as 88 fotos são base de **treino** dos fine-tunings `50ep`/`97ep`/`150ep` (não de validação); servem para medir retenção, não generalização.
 
 ### 🟢 M6. `legado/database/*/YOLO_dataset/data.yaml`: `path:` absoluto do Windows
 
@@ -51,5 +52,5 @@ Problemas que continuam valendo e que não são bugs do backend, do frontend ou 
 ## Dúvidas em aberto
 
 1. **Geometria:** distância entre a faixa da ROI e o servo, e velocidade da esteira (M3).
-2. **Fine-tuning:** o split foi aleatório por imagem? Usou `freeze`? (T2)
+2. **Fine-tuning:** qual foi a validação dos fine-tunings e qual base o `best.pt` usou? Usou `freeze`? (T2)
 3. **Planilha:** confirmar a ordem com `print(metrics.box.ap_class_index)` (M1).
