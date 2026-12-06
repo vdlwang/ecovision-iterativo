@@ -83,7 +83,7 @@ Para testar só a comunicação com o ESP32: `python backend/testes_serial.py`.
 ## Limitações conhecidas
 
 - **O acionamento não acompanha a posição do objeto:** a esteira não para, e o servo fica 5 s em posição. Cada objeto é rastreado e dispara uma vez ao cruzar a faixa, mas os que cruzam nesse intervalo não são separados (o log avisa).
-- **Iluminação não controlada:** a câmera fica com exposição e balanço de branco automáticos, então a imagem muda com o que passa na esteira, e com pouca luz o fps cai (15 na C920). A exposição pode ser travada pelo Monitor, mas luz fixa é melhoria futura ([plano de captura](backend/PLANO-CAPTURA.md), 6b).
+- **Exposição automática por padrão:** a esteira tem luz fixa (luminária USB sobre ela), mas a câmera abre com exposição, ganho e balanço de branco automáticos, e a imagem muda com o que passa na esteira. Trave a exposição pelo Monitor (fica no `config.json`): a captura por objeto novo depende dela. Falta refazer a calibração da câmera com a luz ([plano de captura](backend/PLANO-CAPTURA.md), 6b).
 - **O login é simulado:** não há autenticação real.
 
 Problemas fora do código (dados do ajuste fino, montagem, tamanho do repositório) estão em [PROBLEMAS](PROBLEMAS.md).
