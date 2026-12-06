@@ -17,7 +17,7 @@ import websockets
 from pathlib import Path
 from threading import Thread, Lock
 
-from deteccao import deteccoes_do_quadro, DisparosPorTrilha
+from deteccao import deteccoes_do_quadro, DisparosPorTrilha, faixa_de_acionamento
 from motor import EstadoMotor
 from captura import Capturador, PADROES_CAPTURA, completar_config
 from camera import LeitorCamera, PADROES_CAMERA, ESPERA_QUADRO_S, descrever
@@ -61,8 +61,13 @@ CONFIG_PADRAO = {
     "camera_index": 0,
     "model_path": "../yolo_models/taco/best.pt",
     "confidence": 0.35,
+    # Faixa de acionamento no eixo em que a esteira corre no quadro (deteccao.py):
+    # "y" usa roi_y_min/max (fração da altura, a tese), "x" usa roi_x_min/max (da largura)
+    "roi_eixo": "y",
     "roi_y_min": 0.45,
     "roi_y_max": 0.55,
+    "roi_x_min": 0.45,
+    "roi_x_max": 0.55,
     "class_to_angle": {
         "plastic": 50,
         "metal": 150,
@@ -100,6 +105,8 @@ def load_config():
     return default_config
 
 config = load_config()
+# roi_eixo inválido para a partida, em vez de derrubar a thread do YOLO
+faixa_de_acionamento(config)
 
 # O handler do WebSocket (Salvar) e a thread da câmera (foco, exposição) gravam o arquivo
 config_lock = Lock()
@@ -497,7 +504,7 @@ def laco_yolo_trilhas(model, leitor, imgsz, disparos):
 
         # Dispara o servo uma vez por objeto, quando a trilha dele cruza a faixa
         now = time.time()
-        disparo = disparos.quadro(detections, H, config, now, state.processing)
+        disparo = disparos.quadro(detections, W, H, config, now, state.processing)
         if disparo:
             log.info("Disparando: #%d → %s → %d° (votos: %s)", disparo['id'], disparo['material'],
                      disparo['angulo'], ", ".join(f"{m} {v:.1f}" for m, v in
@@ -636,7 +643,7 @@ if __name__ == "__main__":
     capturador = iniciar_captura(args.capturar)
     registro = RegistroExecucao(PASTA_REGISTROS)
     registro.evento("inicio", time.time(), **{k: config[k] for k in (
-        "confidence", "roi_y_min", "roi_y_max", "class_to_angle", "servo_actuation_seconds",
+        "confidence", "roi_eixo", "roi_y_min", "roi_y_max", "roi_x_min", "roi_x_max", "class_to_angle", "servo_actuation_seconds",
         "camera_index", "serial_port")}, rastreador=RASTREADOR)
     log.info("Registro de execução: %s", registro.arquivo)
     try:

@@ -6,7 +6,10 @@ Testada em backend/tests/.
 O disparo é por objeto (T15): o YOLO roda com rastreamento (ByteTrack), cada
 caixa traz o ID da trilha, e DisparosPorTrilha dispara o servo uma vez por
 trilha, quando o centro dela está na faixa de acionamento ou a atravessou
-desde o quadro anterior, com o material votado ao longo da trilha.
+desde o quadro anterior, com o material votado ao longo da trilha. A faixa
+fica no eixo em que a esteira corre no quadro (`roi_eixo`): "y", faixa
+horizontal `roi_y_min`..`roi_y_max` (fração da altura, como na tese), ou "x",
+faixa vertical `roi_x_min`..`roi_x_max` (fração da largura).
 
 Cada trilha que termina (esquecida ou com a câmera fechada) vira
 um registro em `encerradas` (registro_da_trilha), com a decisão tomada sobre
@@ -149,13 +152,33 @@ def material_votado(votos):
     return max(validos, key=validos.get)
 
 
-def cruzou_a_faixa(cy_anterior, cy, config):
+EIXOS_FAIXA = ("x", "y")
+
+
+def faixa_de_acionamento(config):
+    """Eixo ("x" ou "y") e limites (frações) da faixa; sem roi_eixo, "y" (a tese)."""
+    eixo = config.get('roi_eixo', 'y')
+    if eixo not in EIXOS_FAIXA:
+        raise ValueError(f"roi_eixo deve ser 'x' ou 'y', não {eixo!r}")
+    return eixo, config[f'roi_{eixo}_min'], config[f'roi_{eixo}_max']
+
+
+def posicao_no_eixo(bbox, largura, altura, eixo):
+    """Centro da caixa no eixo da faixa, em fração da largura (x) ou da altura (y)."""
+    x1, y1, x2, y2 = bbox
+    if eixo == "x":
+        return (x1 + x2) / 2.0 / largura
+    return (y1 + y2) / 2.0 / altura
+
+
+def cruzou_a_faixa(pos_anterior, pos, config):
     """
-    O centro (fração da altura) está na faixa ou a atravessou desde o quadro
-    anterior, em qualquer sentido: a 12 fps, um objeto rápido pode pular a faixa.
+    O centro (fração, no eixo da faixa) está na faixa ou a atravessou desde o
+    quadro anterior, em qualquer sentido: a 12 fps, um objeto rápido pode pular a faixa.
     """
-    baixo, alto = (cy, cy) if cy_anterior is None else sorted((cy_anterior, cy))
-    return baixo <= config['roi_y_max'] and alto >= config['roi_y_min']
+    _, minimo, maximo = faixa_de_acionamento(config)
+    baixo, alto = (pos, pos) if pos_anterior is None else sorted((pos_anterior, pos))
+    return baixo <= maximo and alto >= minimo
 
 
 class DisparosPorTrilha:
@@ -184,7 +207,7 @@ class DisparosPorTrilha:
             self._encerrar(id_trilha, agora)
 
     def _nova(self, id_trilha, bbox, agora):
-        trilha = {"votos": {}, "disparada": False, "cy": None, "caixa": bbox,
+        trilha = {"votos": {}, "disparada": False, "pos": None, "caixa": bbox,
                   "visto": agora, "cruzou_ocupado": False, "avisada": False, "herdou": None,
                   # Para o registro: classes (soma das confianças), quadros, disparo
                   "inicio": agora, "quadros": 0, "classes": {}, "conf_soma": 0.0,
@@ -200,31 +223,31 @@ class DisparosPorTrilha:
         self.trilhas[id_trilha] = trilha
         return trilha
 
-    def quadro(self, deteccoes, altura, config, agora, ocupado):
+    def quadro(self, deteccoes, largura, altura, config, agora, ocupado):
         """
         Atualiza as trilhas com as detecções do quadro e devolve o disparo
         ({id, material, angulo, votos}) ou None. No máximo um por quadro: o
         servo é um só, e o disparo deixa o sistema ocupado.
         """
         disparo = None
+        eixo, _, _ = faixa_de_acionamento(config)
         for det in deteccoes:
             id_trilha = det.get('id')
             if id_trilha is None:
                 continue
-            x1, y1, x2, y2 = det['bbox']
             trilha = self.trilhas.get(id_trilha) or self._nova(id_trilha, det['bbox'], agora)
             trilha["votos"][det['material']] = trilha["votos"].get(det['material'], 0.0) + det['confidence']
             trilha["classes"][det['class']] = trilha["classes"].get(det['class'], 0.0) + det['confidence']
             trilha["quadros"] += 1
             trilha["conf_soma"] += det['confidence']
             trilha["conf_max"] = max(trilha["conf_max"], det['confidence'])
-            cy = (y1 + y2) / 2.0 / altura
+            pos = posicao_no_eixo(det['bbox'], largura, altura, eixo)
             # Depois de cruzar com o servo ocupado, só dispara ainda dentro da
             # faixa (não pelo intervalo desde o quadro anterior, que já a tocava)
-            cruzou = cruzou_a_faixa(None if trilha["cruzou_ocupado"] else trilha["cy"], cy, config)
-            trilha.update(cy=cy, caixa=det['bbox'], visto=agora)
+            cruzou = cruzou_a_faixa(None if trilha["cruzou_ocupado"] else trilha["pos"], pos, config)
+            trilha.update(pos=pos, caixa=det['bbox'], visto=agora)
             if (trilha["cruzou_ocupado"] and not trilha["disparada"] and not trilha["avisada"]
-                    and not cruzou_a_faixa(None, cy, config)):
+                    and not cruzou_a_faixa(None, pos, config)):
                 # Passou da faixa sem disparar: não será separado
                 trilha["avisada"] = True
                 self.perdidas_ocupado.append(id_trilha)

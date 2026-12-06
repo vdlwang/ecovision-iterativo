@@ -42,7 +42,7 @@ Cada execução grava `backend/registros/<horário UTC de início>.jsonl` (fora 
 
 | `evento` | Quando | Campos |
 |---|---|---|
-| `inicio` | partida | `confidence`, `roi_y_min`, `roi_y_max`, `class_to_angle`, `servo_actuation_seconds`, `camera_index`, `serial_port`, `rastreador` |
+| `inicio` | partida | `confidence`, `roi_eixo`, `roi_y_min`, `roi_y_max`, `roi_x_min`, `roi_x_max`, `class_to_angle`, `servo_actuation_seconds`, `camera_index`, `serial_port`, `rastreador` |
 | `modelo` | modelo carregado | `model_path` (como no config), `arquivo` (resolvido), `sha256`, `bytes`, `modificado`, e do checkpoint `date`, `version` (Ultralytics), `epoch`, quando há; `num_classes` |
 | `camera` | câmera (re)aberta | `camera_index`. Os IDs das trilhas recomeçam depois desta linha |
 | `trilha` | um objeto rastreado terminou | abaixo |
@@ -80,7 +80,9 @@ Lido na inicialização a partir de `backend/config.json`. Se o arquivo não exi
 | `camera_index` | Índice da webcam no OpenCV, ou URL de um stream (ex.: `http://<ip>:8080/video` do app IP Webcam; a página `.html` do app não serve) |
 | `model_path` | Pesos do YOLO. Caminho relativo é resolvido a partir de `backend/`. Padrão: `../yolo_models/taco/best.pt` (veja [`yolo_models/README.md`](../yolo_models/README.md)) |
 | `confidence` | Confiança mínima das detecções. O YOLO roda com `CONF_MINIMA_MODELO` (0.1) e o filtro é feito a cada quadro, então vale na hora (valores abaixo de 0.1 só depois de reiniciar) |
-| `roi_y_min`, `roi_y_max` | Faixa horizontal do quadro (fração da altura) em que o centro do objeto dispara o servo |
+| `roi_eixo` | Eixo em que a esteira corre no quadro e em que fica a faixa de acionamento: `"y"` (padrão, a tese: objetos de cima para baixo) ou `"x"` (esteira na horizontal do quadro). Só o centro da caixa nesse eixo conta; o outro é ignorado. Outro valor para o backend na partida |
+| `roi_y_min`, `roi_y_max` | Com `roi_eixo` `"y"`: faixa horizontal do quadro (fração da altura) em que o centro do objeto dispara o servo |
+| `roi_x_min`, `roi_x_max` | Com `roi_eixo` `"x"`: faixa vertical do quadro (fração da largura, 0 na borda esquerda) em que o centro do objeto dispara o servo. Vale nos dois sentidos de movimento |
 | `class_to_angle` | Ângulo do servo por material: chaves `plastic`, `metal`, `glass`, `paper` |
 | `servo_actuation_seconds` | Tempo em que o sistema fica ocupado após cada disparo |
 | `captura` | Captura de quadros para a anotação (abaixo): `ativa`, `pasta`, `intervalo_s`, `travessia_s`, `diferenca_minima`, `qualidade_jpeg` |
@@ -153,7 +155,7 @@ Até a câmera nova chegar (critérios no [`PLANO-CAPTURA.md`](PLANO-CAPTURA.md)
 - **Ajustes no app**, pela página ou por `curl -sk -u usuário:senha "https://<ip>:4444/?<controle>=<valor>"`: `resolution` (ex.: `1280x720`; o celular em pé entrega 720×1280), `zoom` (digital, corta pelo centro), `exposure` (compensação, −10 a 10), `focus_distance` (−1 = autofoco), `contrast`, `fps`. O estado fica em `https://<ip>:4444/info.json`. O bloco `camera` do `config.json` não se aplica a URL (o backend avisa no log).
 - **Adotado em 2026-11-16**: lente traseira principal, `resolution=1280x720`, `zoom=1.2` (o máximo sem cortar a borda direita da lona, que está deslocada no quadro; para mais, centralizar o celular sobre a esteira), exposição e foco automáticos. Medido: 720×1280, ~9 fps lendo o stream sozinho, 11–12 fps no Monitor, 0,3% do quadro estourado com o pacote colorido sobre a lona (a DV20 estourava 7%). Com `resolution` padrão (960×720) o fps sobe para ~14.
 - **Manter o app na frente e a tela ligada** (e o celular na tomada): com a tela apagada ou o app em segundo plano, o servidor do app para de responder (o celular ainda responde ao ping), o stream trava e o backend reabre a câmera a cada 5 s até o app voltar.
-- **Limitações**: Wi-Fi (atraso e quadros perdidos pesam no acionamento do servo; conferir o fps no Monitor; o ping ao celular deu 170–220 ms com o Wi-Fi dele em economia de energia), bateria e aquecimento do celular, a sombra do suporte da DV20 na lona, e o celular em pé faz a esteira correr de cima para baixo no quadro (o sentido que a faixa `roi_y_min`/`roi_y_max` espera). A URL com a senha aparece no log e no `captura.jsonl` (pendente: mascarar).
+- **Limitações**: Wi-Fi (atraso e quadros perdidos pesam no acionamento do servo; conferir o fps no Monitor; o ping ao celular deu 170–220 ms com o Wi-Fi dele em economia de energia), bateria e aquecimento do celular, a sombra do suporte da DV20 na lona, e o celular em pé faz a esteira correr de cima para baixo no quadro (o sentido da faixa `roi_y_min`/`roi_y_max`, com `roi_eixo` `"y"`). A URL com a senha aparece no log e no `captura.jsonl` (pendente: mascarar).
 
 ### Calibração (`ajustar_camera.py`)
 
@@ -173,7 +175,7 @@ python ajustar_camera.py --camera 2 --listar             # outra câmera que a d
 
 O YOLO roda com `model.track(..., persist=True, tracker="bytetrack.yaml")` (ByteTrack do Ultralytics; dependência `lap`): cada caixa traz o ID da trilha do objeto (`id` nas detecções do WebSocket e do `captura.jsonl`; o Monitor o mostra como `#id`). A decisão é de `deteccao.DisparosPorTrilha`:
 
-- **Uma vez por objeto:** a trilha dispara quando o centro dela está na faixa `roi_y_min`..`roi_y_max` ou a atravessou desde o quadro anterior (a 12 fps, um objeto rápido pode pular a faixa). Um objeto parado na faixa não dispara de novo, e dois objetos próximos disparam os dois, se o servo estiver livre. Substitui o intervalo fixo de 1,5 s entre disparos (`DETECTION_COOLDOWN`), que ignorava o segundo objeto e podia disparar duas vezes pelo mesmo.
+- **Uma vez por objeto:** a trilha dispara quando o centro dela está na faixa (`roi_y_min`..`roi_y_max`, ou `roi_x_min`..`roi_x_max` com `roi_eixo` `"x"`) ou a atravessou desde o quadro anterior (a 12 fps, um objeto rápido pode pular a faixa). Um objeto parado na faixa não dispara de novo, e dois objetos próximos disparam os dois, se o servo estiver livre. Substitui o intervalo fixo de 1,5 s entre disparos (`DETECTION_COOLDOWN`), que ignorava o segundo objeto e podia disparar duas vezes pelo mesmo.
 - **Material votado:** a soma das confianças por material em todos os quadros da trilha (sem `other`), não a classe do quadro do disparo. O log diz os votos: `Disparando: #4 → plastic → 50° (votos: plastic 5.9)`.
 - **Servo ocupado:** depois de um disparo, o sistema fica ocupado por `servo_actuation_seconds` (o firmware segura cada ângulo 5 s). Uma trilha que cruza a faixa ocupada ainda dispara se estiver dentro dela quando o servo liberar; se sair sem disparar, o log avisa: `Objeto #5 cruzou a faixa com o servo ocupado e não foi separado`. Antes, era ignorada sem registro.
 - **Troca de ID:** se o rastreador perde um objeto já disparado e o acha de novo com outro ID (até 1 s depois, sobrepondo a última caixa), o novo ID herda o disparo.

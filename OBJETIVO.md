@@ -514,7 +514,7 @@ Anotado em 2026-11-10, para o T4:
   - **Resolução**: a maior que a webcam sustenta a uma taxa de quadros aceitável (em geral 1280×720 ou 1920×1080, ~150–400 KB por quadro em JPEG). A importação não recupera resolução que a captura não gravou; o YOLO a 640 não perde, e os anotadores (Grounding DINO até 1333, OWLv2 960) ganham nos objetos pequenos.
   - **Qualidade**: o quadro cru, em JPEG de qualidade alta (95), separado do quadro comprimido que o backend envia pelo WebSocket.
   - **Exposição e balanço de branco fixos** na webcam (sem o automático): estabiliza a imagem na fonte, para o treino e para a operação ao mesmo tempo. É a normalização que vale; normalizar a base depois afastaria o treino da operação (seção 6).
-  - **Duas regiões, com nomes diferentes**: a de interesse da anotação (a esteira visível inteira, seção 6) e a faixa de acionamento do backend (`roi_y_min`/`roi_y_max`, quando o servo atua). Ambas podem ficar na configuração da câmera.
+  - **Duas regiões, com nomes diferentes**: a de interesse da anotação (a esteira visível inteira, seção 6) e a faixa de acionamento do backend (`roi_eixo` com `roi_y_min`/`roi_y_max` ou `roi_x_min`/`roi_x_max`, quando o servo atua). Ambas podem ficar na configuração da câmera.
 - **Validação com a webcam**: os limiares escolhidos nas fotos de celular (0,20, 0,35, 0,05, contenção 0,9) e a escolha do trio têm de ser refeitos com quadros da esteira; a base de teste revisada (T9) passa a cumprir esse papel.
 - **Fotos de celular** continuam servindo para comparar anotadores no `avaliar.py`; para treino e teste do YOLO, dão lugar aos quadros da esteira. Quando houver quadros, refazer a linha de base dos anotadores com eles: o Grounding DINO viu fotos de 12 MP, reduzidas a até 1333 no lado maior.
 

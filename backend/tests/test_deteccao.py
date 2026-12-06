@@ -5,6 +5,7 @@ import pytest
 
 from deteccao import (
     ESQUECER_TRILHA_S, REIDENTIFICAR_S, DisparosPorTrilha, cruzou_a_faixa, iou,
+    faixa_de_acionamento,
     taco_to_material, map_taco_to_material, deteccoes_do_quadro, material_votado,
 )
 
@@ -15,6 +16,7 @@ CONFIG = {
     "class_to_angle": {"plastic": 50, "metal": 150, "glass": 130, "paper": 110},
 }
 ALTURA = 480
+LARGURA = 640
 MODELO_PADRAO = Path(__file__).resolve().parents[2] / "yolo_models/taco/best.pt"
 
 
@@ -29,7 +31,7 @@ def passar(disparos, trilha, config=CONFIG, ocupado=False, t0=0.0, dt=0.1):
     """Passa uma sequência de quadros [(detecções)] e devolve os disparos (não None)."""
     feitos = []
     for i, dets in enumerate(trilha):
-        d = disparos.quadro(dets, ALTURA, config, t0 + i * dt, ocupado)
+        d = disparos.quadro(dets, LARGURA, ALTURA, config, t0 + i * dt, ocupado)
         if d:
             feitos.append(d)
     return feitos
@@ -129,7 +131,7 @@ def test_dois_objetos_proximos_disparam_os_dois():
     quadros = [da + db for da, db in zip(a, b)]
     disparos = DisparosPorTrilha()
     feitos = [d for i, q in enumerate(quadros)
-              if (d := disparos.quadro(q, ALTURA, CONFIG, i * 0.1, False))]
+              if (d := disparos.quadro(q, LARGURA, ALTURA, CONFIG, i * 0.1, False))]
     assert sorted(d["material"] for d in feitos) == ["metal", "paper"]
 
 
@@ -152,6 +154,41 @@ def test_dispara_ao_atravessar_a_faixa_sem_quadro_dentro():
 def test_cruzou_a_faixa(cy_ant, cy, esperado):
     assert cruzou_a_faixa(cy_ant, cy, CONFIG) is esperado
 
+
+# Esteira na horizontal do quadro: faixa vertical em x; a altura da caixa não importa
+CONFIG_X = {**CONFIG, "roi_eixo": "x", "roi_x_min": 0.3, "roi_x_max": 0.4}
+
+
+def deteccao_x(cx_norm, cy_norm=0.9, id_trilha=1, material="metal"):
+    """Caixa de 100 px de largura centrada em cx_norm (fração da largura)"""
+    cx = cx_norm * LARGURA
+    return {**deteccao(material, cy_norm, id_trilha), "bbox": [cx - 50, cy_norm * ALTURA - 20,
+                                                               cx + 50, cy_norm * ALTURA + 20]}
+
+
+def test_faixa_em_x_da_direita_para_a_esquerda():
+    """Fora da faixa em y (0.9) não importa; dispara uma vez ao chegar a x 0.4"""
+    quadros = [[deteccao_x(cx)] for cx in (0.9, 0.7, 0.5, 0.38, 0.32, 0.2)]
+    disparos = DisparosPorTrilha()
+    feitos = [(i, d) for i, q in enumerate(quadros)
+              if (d := disparos.quadro(q, LARGURA, ALTURA, CONFIG_X, i * 0.1, False))]
+    assert [(i, d["angulo"]) for i, d in feitos] == [(3, 150)]
+
+
+def test_faixa_em_x_ignora_cruzar_em_y():
+    """Com roi_eixo x, atravessar a faixa de y (0.45..0.55) não dispara"""
+    quadros = [[deteccao_x(0.8, cy)] for cy in (0.1, 0.5, 0.9)]
+    assert passar(DisparosPorTrilha(), quadros, config=CONFIG_X) == []
+
+
+def test_faixa_em_x_pulada_entre_quadros():
+    assert len(passar(DisparosPorTrilha(), [[deteccao_x(0.6)], [deteccao_x(0.1)]], config=CONFIG_X)) == 1
+
+
+def test_faixa_padrao_e_y_e_eixo_invalido():
+    assert faixa_de_acionamento(CONFIG) == ("y", 0.45, 0.55)
+    with pytest.raises(ValueError):
+        faixa_de_acionamento({**CONFIG, "roi_eixo": "z"})
 
 def test_material_pela_votacao_da_trilha():
     """A classe oscila; vale a soma das confianças, não o quadro do disparo"""
@@ -194,14 +231,14 @@ def test_ocupado_nao_dispara_e_conta_como_perdida_ao_sair_da_faixa():
     assert disparos.perdidas_ocupado == []  # ainda na faixa
     passar(disparos, quadros[9:], ocupado=True, t0=0.9)
     assert disparos.perdidas_ocupado == [1]  # uma vez só
-    disparos.quadro([], ALTURA, CONFIG, 10.0 + ESQUECER_TRILHA_S, False)
+    disparos.quadro([], LARGURA, ALTURA, CONFIG, 10.0 + ESQUECER_TRILHA_S, False)
     assert disparos.perdidas_ocupado == [1] and disparos.trilhas == {}
 
 
 def test_some_dentro_da_faixa_ocupada_conta_ao_ser_esquecida():
     disparos = DisparosPorTrilha()
     passar(disparos, [[deteccao(cy_norm=0.5)]], ocupado=True)
-    disparos.quadro([], ALTURA, CONFIG, ESQUECER_TRILHA_S + 1, False)
+    disparos.quadro([], LARGURA, ALTURA, CONFIG, ESQUECER_TRILHA_S + 1, False)
     assert disparos.perdidas_ocupado == [1]
 
 
@@ -223,7 +260,7 @@ def test_ainda_na_faixa_dispara_quando_o_servo_libera():
 def test_segunda_trilha_no_mesmo_quadro_conta_como_ocupada():
     disparos = DisparosPorTrilha()
     feito = disparos.quadro([deteccao("metal", 0.5, 1), deteccao("paper", 0.5, 2, x=300.0)],
-                            ALTURA, CONFIG, 0.0, False)
+                            LARGURA, ALTURA, CONFIG, 0.0, False)
     assert feito["id"] == 1
     assert disparos.trilhas[2]["cruzou_ocupado"]
 
@@ -233,7 +270,7 @@ def test_id_trocado_herda_o_disparo():
     disparos = DisparosPorTrilha()
     assert len(passar(disparos, [[deteccao(cy_norm=0.48)], [deteccao(cy_norm=0.5)]])) == 1
     # Some um quadro e volta logo abaixo, com ID novo
-    novo = disparos.quadro([deteccao(cy_norm=0.52, id_trilha=2)], ALTURA, CONFIG, 0.3, False)
+    novo = disparos.quadro([deteccao(cy_norm=0.52, id_trilha=2)], LARGURA, ALTURA, CONFIG, 0.3, False)
     assert novo is None
     assert disparos.trilhas[2]["herdou"] == 1
 
@@ -242,9 +279,9 @@ def test_id_novo_longe_ou_tarde_nao_herda():
     disparos = DisparosPorTrilha()
     passar(disparos, [[deteccao(cy_norm=0.5)]])
     # Outro objeto ao lado (sem sobreposição), logo depois: dispara
-    assert disparos.quadro([deteccao(cy_norm=0.5, id_trilha=2, x=400.0)], ALTURA, CONFIG, 0.2, False)
+    assert disparos.quadro([deteccao(cy_norm=0.5, id_trilha=2, x=400.0)], LARGURA, ALTURA, CONFIG, 0.2, False)
     # Na mesma posição, mas depois de REIDENTIFICAR_S: é outro objeto
-    assert disparos.quadro([deteccao(cy_norm=0.5, id_trilha=3)], ALTURA, CONFIG,
+    assert disparos.quadro([deteccao(cy_norm=0.5, id_trilha=3)], LARGURA, ALTURA, CONFIG,
                            REIDENTIFICAR_S + 0.5, False)
 
 
@@ -287,7 +324,7 @@ def test_registro_da_trilha_que_disparou():
 def test_registro_esquecida_sai_sem_encerrar_todas():
     disparos = DisparosPorTrilha()
     passar(disparos, descendo())
-    disparos.quadro([], ALTURA, CONFIG, 1.6 + ESQUECER_TRILHA_S + 0.1, False)
+    disparos.quadro([], LARGURA, ALTURA, CONFIG, 1.6 + ESQUECER_TRILHA_S + 0.1, False)
     assert [r["id"] for r in disparos.encerradas] == [1] and disparos.trilhas == {}
 
 
@@ -321,7 +358,7 @@ def test_registro_ocupado_e_depois_disparou():
 def test_registro_reidentificada():
     disparos = DisparosPorTrilha()
     passar(disparos, [[deteccao(cy_norm=0.48)], [deteccao(cy_norm=0.5)]])
-    disparos.quadro([deteccao(cy_norm=0.52, id_trilha=2)], ALTURA, CONFIG, 0.3, False)
+    disparos.quadro([deteccao(cy_norm=0.52, id_trilha=2)], LARGURA, ALTURA, CONFIG, 0.3, False)
     r = encerrar(disparos)
     assert r[1]["decisao"] == "disparou"
     assert r[2]["decisao"] == "reidentificada" and r[2]["herdou"] == 1
