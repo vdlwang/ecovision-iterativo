@@ -13,7 +13,7 @@ modelo não detectou; a célula nada × nada conta as imagens sem objeto em que
 o modelo não detectou nada (por imagem, já que ali não há caixa a contar).
 
 Grava em <treino>/ a figura matriz_confusao_materiais.png (os dois modelos
-lado a lado) e os números em matriz_materiais.json. O treinar.py chama isto
+lado a lado), a mesma em .pdf, vetorial, e os números em matriz_materiais.json. O treinar.py chama isto
 ao fim de cada treino; para um treino já feito:
 
     python anotacao/matriz_materiais.py anotacao/anotacoes/treinos/best-20261203-190003
@@ -244,7 +244,8 @@ def peso_de_partida(treino, saida):
 
 def desenhar(paineis, destino, rodape, vazias=0):
     """
-    paineis: [(título, contagem)]; grava a figura com uma matriz por painel.
+    paineis: [(título, contagem)]; grava a figura com uma matriz por painel,
+    em destino (PNG) e, vetorial, no mesmo nome com .pdf (para a monografia).
     vazias: imagens sem objeto na base (para o título).
     """
     import matplotlib
@@ -287,6 +288,7 @@ def desenhar(paineis, destino, rodape, vazias=0):
     # reserva ~0,8 polegada embaixo para o rodapé e ~0,5 em cima para o título
     figura.tight_layout(rect=(0, 0.8 / altura, 1, 1 - 0.5 / altura))
     figura.savefig(destino, dpi=120)
+    figura.savefig(Path(destino).with_suffix(".pdf"))
     plt.close(figura)
     return destino
 
@@ -364,7 +366,7 @@ def gerar(treino, saida, confianca=None, comparar=None, dispositivo=None, base="
                               for k, v in m["por_material"].items())
         print(f"{m['titulo']:<{largura}}  {m['certos']}/{m['objetos']} com o material certo"
               f"  ({materiais})")
-    print(f"Matriz: {treino / figura}")
+    print(f"Matriz: {treino / figura} (e .pdf)")
     return registro
 
 

@@ -90,6 +90,7 @@ def test_gerar_com_previsao_falsa(tmp_path, monkeypatch):
     registro = mm.gerar(treino, saida, confianca=0.3)
     assert [(m["certos"], m["objetos"]) for m in registro["modelos"]] == [(0, 1), (1, 1)]
     assert (treino / "matriz_confusao_materiais.png").exists()
+    assert (treino / "matriz_confusao_materiais.pdf").exists()
     assert json.loads((treino / "matriz_materiais.json").read_text())["confianca"] == 0.3
     with pytest.raises(ValueError, match="best.pt"):
         mm.gerar(saida / "treinos" / "outro", saida)
@@ -153,5 +154,6 @@ def test_gerar_legado_com_varios_pesos(tmp_path, monkeypatch):
     assert registro["modelos"][0]["por_material"][M] == {"certos": 1, "objetos": 1}
     assert registro["modelos"][0]["por_material"][V] == {"certos": 0, "objetos": 0}
     assert (treino / "matriz_confusao_materiais_legado.png").exists()
+    assert (treino / "matriz_confusao_materiais_legado.pdf").exists()
     assert json.loads((treino / "matriz_materiais_legado.json").read_text())["base"] == "legado"
     assert not (treino / "matriz_materiais.json").exists()
