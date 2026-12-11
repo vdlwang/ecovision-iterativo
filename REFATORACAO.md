@@ -61,7 +61,7 @@ Regra: commits de comportamento separados dos de limpeza, para `git diff tese-fi
 
 | # | Status | Item | Recomendação |
 |---|---|---|---|
-| 14 | [x] `fa797e9` | `print` em vez de `logging`. | `logging` com INFO/DEBUG. Serve de base para o registro de latência por etapa (RF09 da monografia). |
+| 14 | [x] `fa797e9` | `print` em vez de `logging`. | `logging` com INFO/DEBUG. Serve de base para o registro de latência por etapa (RF09 da monografia preliminar, RF08 na final). |
 | 18 | [x] `026269d` | "Salvo localmente" grava no `localStorage` algo que ninguém lê. | Toast de erro. |
 | 19 | [x] `dd09a68` | URL `ws://localhost:8765` repetida 3x; badge de status copiado em 3 painéis; lista de materiais duplicada no backend e no frontend; `MonitorPanel` adivinha o ícone por substring da classe em vez de usar `det.material`. | `src/config.ts` com URL e materiais; usar `det.material`. **Decisão: fazer agora só a URL, o badge e o `det.material`; a lista de materiais fica para a taxonomia hierárquica (seção 5.3.2), que vai substituí-la.** |
 | 20 | [x] `822aceb` | Bounding boxes desenhadas duas vezes (cv2 no backend + canvas no frontend); label com largura fixa de 200 px. | Manter só uma delas (preferência: frontend). |

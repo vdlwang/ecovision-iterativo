@@ -26,6 +26,9 @@ exclude:
   - anotacao/revisar.html   # página servida pelo revisar.py
   - anotacao/tests/
   - backend/tests/
+  - docs/ecovision-monografia-final.zip  # fonte LaTeX, fora do git
+  - docs/C28-Monografia.pdf              # PDF original, fora do git
+  - docs/roteiro-apresentacao.md         # fora do git
   - CLAUDE.md
   - anotacao/CLAUDE.md
   - run.sh

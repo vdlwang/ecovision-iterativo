@@ -1,6 +1,6 @@
 # Plano — framework de anotação e página de revisão
 
-Escopo atual do projeto (tarefa T1 do [`OBJETIVO.md`](../OBJETIVO.md), que descreve o sistema completo: fluxo, voto 3oo3, bases de treino e teste). Requisitos da monografia (`docs/ecovision-iterativo-prelim.pdf`): RF11 (pré-anotação), RF12 (revisar), RF13 (registro de tempo e correções), RNF08 (usabilidade).
+Escopo atual do projeto (tarefa T1 do [`OBJETIVO.md`](../OBJETIVO.md), que descreve o sistema completo: fluxo, voto 3oo3, bases de treino e teste). Requisitos da [monografia final](../docs/ecovision-iterativo-final.pdf): RF10 (pré-anotação), RF11 (revisar), RF12 (registro de tempo e correções), RNF07 (usabilidade).
 
 **Objetivo**: um framework genérico em que qualquer anotador (detector de vocabulário aberto, classificador, o próprio YOLO) grava propostas num formato comum, e uma página local para ver essas propostas, corrigi-las e editá-las até virarem anotações finais no formato YOLO. Voto entre anotadores, sorteio treino/teste, auditoria e métricas ficam para as tarefas seguintes do `OBJETIVO.md`, mas o formato já deixa espaço para eles.
 

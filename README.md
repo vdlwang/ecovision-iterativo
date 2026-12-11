@@ -2,9 +2,11 @@
 
 Esteira de triagem de resíduos guiada por visão computacional. Uma webcam filma a esteira, um modelo YOLOv8 identifica o material de cada objeto (plástico, metal, vidro ou papel) e um ESP32 move um servo que desvia o objeto para a saída correta.
 
-<!-- IMAGEM (destaque): foto ou GIF da esteira montada em funcionamento, com um objeto sendo desviado pelo servo. Sugestão: docs/img/esteira.jpg ou docs/img/esteira.gif (GIF curto, < 5 MB). -->
+![A esteira montada, com a luminária sobre a lona e uma lata passando](docs/img/esteira.jpg)
 
 > **Origem:** o EcoVision (também chamado CyberReciclagem) foi o TCC de Engenharia de Computação da Poli-USP (2025) de **Vitor Santos** e **Nathan Santos**. Este repositório dá continuidade ao projeto a partir da versão final do TCC (`vitor-scosta/Ecovision@d6f5181`), com correções e novas funcionalidades. A versão preliminar (`vitor-scosta/tcc-testes`) fica em [`legado/`](https://github.com/vdlwang/ecovision-iterativo/tree/main/legado). O histórico de ambas foi preservado, e o que mudou desde a tese está no [CHANGELOG](CHANGELOG.md).
+
+**Monografia:** [*EcoVision Iterativo: Aprimorando a Automação de Triagem de Resíduos Sólidos Urbanos*](docs/ecovision-iterativo-final.pdf) (PDF), TCC de Engenharia de Computação da Poli-USP (2026) de Victor de Lima Wang, orientado pelo Prof. Dr. Artur Jordão Lima Correia, descreve este repositório: o sistema de triagem, a anotação assistida e o retreinamento, com os resultados de três iterações.
 
 **Código:** [github.com/vdlwang/ecovision-iterativo](https://github.com/vdlwang/ecovision-iterativo)
 
@@ -14,7 +16,7 @@ O backend lê a câmera, roda o YOLO e rastreia cada objeto. Quando o centro de 
 
 ![Arquitetura do backend: threads de câmera, YOLO e serial, servidor WebSocket e captura de quadros](docs/diagrams/backend-arquitetura.png)
 
-<!-- IMAGEM: captura de tela do painel Monitor no navegador, com o vídeo da esteira, as caixas de detecção e os cartões de foco/exposição. Sugestão: docs/img/monitor.png. -->
+![Painel Monitor: vídeo da esteira com a caixa e o rótulo de cada detecção, controle do motor, captura e foco da câmera](docs/img/monitor.jpg)
 
 | Parte | Função | Documentação |
 |-------|--------|--------------|
@@ -28,13 +30,22 @@ O backend lê a câmera, roda o YOLO e rastreia cada objeto. Quando o centro de 
 
 <!-- IMAGEM: foto da eletrônica montada (ESP32, ponte H L298N, servo MG996R), de preferência com as ligações visíveis. Sugestão: docs/img/eletronica.jpg. Alternativa: esquema de ligação (Fritzing ou draw.io) com os pinos de firmware/README.md. -->
 
-## Próximos passos: melhorar o detector com as imagens da esteira
+## Melhorar o detector com as imagens da esteira
 
-O modelo atual foi ajustado com poucas fotos da equipe. O objetivo deste repositório é fechar o ciclo: capturar imagens da própria esteira, anotá-las com três modelos de famílias diferentes, aceitar só o que os três concordam (voto 3oo3), revisar o resto à mão e usar a base resultante para retreinar e avaliar o YOLO. O plano completo e o estado de cada tarefa estão em [OBJETIVO](OBJETIVO.md).
+O modelo da tese foi ajustado com cerca de 95 fotos da equipe, de objetos parados, em condições diferentes das da operação. Este repositório fecha o ciclo: captura imagens da própria esteira durante a operação, anota-as com três modelos de famílias diferentes (Grounding DINO, OWLv2 e o YOLO do ciclo anterior), aceita só o que os três concordam (voto 3oo3), revisa o resto à mão e usa a base resultante para retreinar e avaliar o YOLO. O plano completo e o estado de cada tarefa estão em [OBJETIVO](OBJETIVO.md).
 
 ![Ciclo de captura, anotação por voto, revisão humana, treino e avaliação do YOLO](docs/diagrams/diagrama_v3.png)
 
-<!-- IMAGEM: exemplo de anotação, a mesma imagem da esteira com as caixas dos três anotadores lado a lado e o resultado do voto. Pode ser gerada com anotacao/visualizar.py. Sugestão: docs/img/voto.png. -->
+![Página de revisão: uma imagem da esteira com as caixas em conflito entre os anotadores e a lista de classes sugeridas](docs/img/revisao.jpg)
+
+Resultados das três iterações descritas na [monografia](docs/ecovision-iterativo-final.pdf):
+
+- 170 imagens capturadas na esteira e 148 objetos anotados; a revisão humana levou 7 s por imagem (mediana).
+- Os objetos de teste identificados com o material correto passaram de 11 (modelos originais) para até 33 de 45. O melhor ponto de partida foi o `yolov8s.pt` do TACO, e não o ajuste da equipe.
+- O modelo aprende os materiais que passam pela esteira e perde os que não passam: a captura dirigida de latas no terceiro ciclo recuperou o metal, e o vidro, quase ausente das capturas, segue sem ser reconhecido.
+- O voto aprovou poucas imagens, e as aprovadas que foram conferidas tinham a classe errada, com os três anotadores concordando no mesmo erro.
+
+Trabalhos futuros, também da monografia: operar numa central de triagem real, com mais volume, variedade e densidade de objetos; aumentar a aprovação do voto sem perder confiabilidade; capturar vidro e separar uma base de validação da de teste; compensar o tempo de transporte entre a câmera e o desviador.
 
 ## Requisitos
 

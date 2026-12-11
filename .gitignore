@@ -24,3 +24,10 @@ backend/registros/
 
 # Pesos oficiais da Ultralytics (COCO), baixados pelo anotacao/treinar.py
 yolo_models/coco/
+
+# Monografia: PDF original (34 MB) e fonte LaTeX; o versionado é o PDF
+# comprimido com Ghostscript (/printer), docs/ecovision-iterativo-final.pdf.
+# Também fica fora o roteiro da apresentação.
+docs/C28-Monografia.pdf
+docs/ecovision-monografia-final.zip
+docs/roteiro-apresentacao.md
