@@ -49,10 +49,11 @@ O modelo atual foi ajustado com poucas fotos da equipe. O objetivo deste reposit
 git clone https://github.com/vdlwang/ecovision-iterativo.git
 cd ecovision-iterativo
 
-# Backend
-python -m venv venv
-source venv/bin/activate          # Windows: venv\Scripts\activate
-pip install -r backend/requirements.txt
+# Backend e anotação: um venv só, na raiz
+python -m venv .venv
+source .venv/bin/activate         # Windows: .venv\Scripts\activate
+pip install -r backend/requirements.txt          # + -r anotacao/requirements.txt para a anotação
+pip cache purge                   # opcional: o torch com CUDA deixa ~3 GB no cache do pip
 
 # Frontend
 cd frontend && npm install && cd ..
