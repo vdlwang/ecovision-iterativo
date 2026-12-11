@@ -2,7 +2,7 @@
 
 Esteira de triagem de resíduos guiada por visão computacional. Uma webcam filma a esteira, um modelo YOLOv8 identifica o material de cada objeto (plástico, metal, vidro ou papel) e um ESP32 move um servo que desvia o objeto para a saída correta.
 
-![A esteira montada, com a luminária sobre a lona e uma lata passando](docs/img/esteira.jpg)
+![Demonstração: a esteira em funcionamento; a lata e a garrafa são desviadas pelo servo, e o papel segue até o fim da lona](docs/img/demo.gif)
 
 > **Origem:** o EcoVision (também chamado CyberReciclagem) foi o TCC de Engenharia de Computação da Poli-USP (2025) de **Vitor Santos** e **Nathan Santos**. Este repositório dá continuidade ao projeto a partir da versão final do TCC (`vitor-scosta/Ecovision@d6f5181`), com correções e novas funcionalidades. A versão preliminar (`vitor-scosta/tcc-testes`) fica em [`legado/`](https://github.com/vdlwang/ecovision-iterativo/tree/main/legado). O histórico de ambas foi preservado, e o que mudou desde a tese está no [CHANGELOG](CHANGELOG.md).
 

@@ -29,6 +29,7 @@ exclude:
   - docs/ecovision-monografia-final.zip  # fonte LaTeX, fora do git
   - docs/C28-Monografia.pdf              # PDF original, fora do git
   - docs/roteiro-apresentacao.md         # fora do git
+  - docs/tcc-demo-short.mp4              # vídeo original, fora do git
   - CLAUDE.md
   - anotacao/CLAUDE.md
   - run.sh
